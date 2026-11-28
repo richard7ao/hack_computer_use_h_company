@@ -1,1 +1,65 @@
-# hack_computer_use_h_company
+# Overturn
+
+**An H computer-use agent that fights your health-insurance denial.**
+Built at the H Company Computer Use Agents Hackathon, London, 28 Nov 2026. Theme: improve the customer experience.
+
+> Almost nobody appeals. Almost half who do, win. Overturn does the appeal for you.
+
+| | |
+|---|---|
+| In-network claims denied, HealthCare.gov insurers, 2023 | nearly **1 in 5** |
+| Denied claims that are appealed | **under 1%** |
+| Appealed ACA Marketplace denials overturned, 2023 | **44%** |
+
+Source: KFF analyses of insurer transparency data (ACA Marketplace, 2023 and 2024).
+
+## What it does
+
+One click on **Fight this denial**, and six steps run on the H Agents API:
+
+1. **Read the denial.** An H agent signs into the insurer's member portal, opens the denied claim and returns the denial as typed data (claim, CPT code, reason code, the policy it cites, appeal window).
+2. **Find the insurer's own rules.** An H agent opens the exact policy the denial cites on the insurer's public website (Aetna Clinical Policy Bulletin 0236) and returns every coverage criterion, with the URL.
+3. **Match and draft.** Each criterion is checked against the customer's medical record. Only criteria the record supports are claimed, each cited with its evidence, in a drafted appeal letter.
+4. **You approve.** Nothing is filed until you read the letter and click **Approve and file**.
+5. **File.** An H agent files the appeal in the portal using a one-time filing code issued only after your approval, and returns the confirmation number. Overturn then checks the letter the portal stored is the letter you approved.
+6. **Follow up.** An H agent checks the appeal's status in the portal.
+
+Measured on a real run: **3 min 31 s of agent work, 1 click from you.**
+
+## The scenario is simulated, the policy is real
+
+The member portal, the claim, the patient and the insurer's final decision are simulated, with synthetic data and a
+"not affiliated with Aetna" banner on every page. The coverage criteria are Aetna's real, public
+[Clinical Policy Bulletin 0236](https://www.aetna.com/cpb/medical/data/200_299/0236.html), which the agent reads live.
+
+## Run it
+
+Requires Python 3.12, [uv](https://docs.astral.sh/uv/), `cloudflared`, and an H Agents API key.
+
+```bash
+uv sync
+cp .env.example .env        # HAI_API_KEY, PORTAL_PASSWORD, REVIEWER_KEY, PORTAL_URL
+uv run --env-file .env uvicorn portal.app:app --port 8701          # simulated insurer portal
+cloudflared tunnel --url http://127.0.0.1:8701                       # H's browser runs in H's cloud: put the URL in PORTAL_URL
+uv run --env-file .env uvicorn agent.server:app --port 8702          # Overturn dashboard: http://127.0.0.1:8702
+uv run pytest                                                        # 21 tests
+```
+
+`http://127.0.0.1:8702/?mock=review` replays a captured real run without calling the API.
+
+## How it is built
+
+| Part | What |
+|---|---|
+| `agent/steps.py` | One `hai-agents` session per step (`h/web-surfer-pro`), each with a Pydantic `answer_schema`, so every step returns typed, validated data. |
+| `agent/letter.py` | Evidence matching (a criterion is claimed only if the record supports every concept it requires) and the letter. |
+| `agent/server.py` | Orchestrator and dashboard API: run locking, one approval files once, filed-letter verification, portal preflight. |
+| `agent/dashboard.html` | The customer's view: live agent links, review grid with citations, the letter as a document, approve gate, result. |
+| `portal/app.py` | Simulated insurer portal: login, claims, denial letter, appeal form gated by a one-time filing code. |
+| `video/` | The 60 s demo: motion-graphics problem section, real agent screenshots pulled from the H API, ElevenLabs voice-over. |
+
+## Safety
+
+- Filing is gated in the portal, not just the UI: only the post-approval step receives a filing code.
+- The filed letter is compared with the approved letter; a mismatch fails the step.
+- Criteria are accepted only from the insurer's own site (`aetna.com`); web text cannot close the letter block in the filing prompt.
