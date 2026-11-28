@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overturn Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EEEAFE;      /* lilac page */
+  --ink:#1C1446;        /* deep indigo text */
+  --ink-soft:#544C7E;
+  --cobalt:#3B3BF0;     /* Overturn */
+  --cobalt-deep:#2626B8;
+  --marigold:#FFC531;   /* customer + approval */
+  --coral:#FF5F7E;      /* denial */
+  --grass:#0B7F50;      /* met / won */
+  --white:#FFFFFF;
+  --line:#D9D3F5;
+  --display:"Bricolage Grotesque", system-ui, sans-serif;
+  --body:"Atkinson Hyperlegible", system-ui, sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--paper);color:var(--ink);font:400 17px/1.45 var(--body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--cobalt);outline-offset:3px}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px 40px 0}
+.brand{display:flex;align-items:center;gap:12px;font:800 30px/1 var(--display);letter-spacing:-.02em}
+.mark{width:40px;height:40px;border-radius:12px;background:var(--cobalt);display:grid;place-items:center}
+.mark svg{width:24px;height:24px}
+.tag{font:500 18px/1.2 var(--display);color:var(--ink-soft);margin-left:6px}
+.states{display:flex;background:var(--white);border:2px solid var(--ink);border-radius:14px;padding:4px;gap:4px}
+.states button{border:0;background:none;padding:9px 16px;border-radius:10px;font:700 16px/1 var(--display)}
+.states button[aria-pressed="true"]{background:var(--ink);color:var(--white)}
+.states button:not([aria-pressed="true"]):hover{background:var(--paper)}
+
+/* ---------- layout ---------- */
+.app{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:40px;padding:22px 40px 32px;height:calc(100vh - 62px);min-height:640px}
+
+/* ---------- agent stage ---------- */
+.stage{display:flex;flex-direction:column;gap:18px;min-width:0;min-height:0}
+.window{flex:1;min-height:0;background:var(--white);border:2px solid var(--ink);border-radius:20px;box-shadow:8px 8px 0 var(--ink);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.chrome{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:2px solid var(--ink);background:#F7F5FF}
+.dots{display:flex;gap:7px}.dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink)}
+.dots i:nth-child(1){background:var(--coral)}.dots i:nth-child(2){background:var(--marigold)}.dots i:nth-child(3){background:var(--grass)}
+.url{flex:1;min-width:0;background:var(--white);border:2px solid var(--line);border-radius:10px;padding:7px 14px;font-size:15px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{display:flex;align-items:center;gap:8px;font:700 14px/1 var(--display);color:var(--cobalt)}
+.live i{width:10px;height:10px;border-radius:50%;background:var(--cobalt);animation:blink 1.4s infinite}
+.live.idle{color:var(--ink-soft)}.live.idle i{background:var(--marigold);animation:none}
+@keyframes blink{50%{opacity:.25}}
+.viewport{flex:1;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;padding:28px 34px;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .35s}
+.view.on{opacity:1;visibility:visible}
+
+/* fake portal */
+.portal-head{display:flex;align-items:center;justify-content:space-between;margin:-28px -34px 24px;padding:16px 34px;background:#0E5E55;color:#fff}
+.portal-head b{font:700 20px/1 Georgia,serif;letter-spacing:.01em}
+.portal-head span{font-size:14px;opacity:.85}
+.pnav{display:flex;gap:6px;margin-bottom:22px;flex-wrap:wrap}
+.pnav span{padding:8px 14px;border-radius:6px;font-size:15px;color:#33524E;background:#EEF4F3}
+.pnav span.cur{background:#0E5E55;color:#fff}
+.ptable{border:1px solid #CFDDDB;border-radius:8px;overflow:hidden;font-size:15px}
+.prow{display:grid;grid-template-columns:1.1fr 2.2fr 1fr 1fr;gap:12px;padding:12px 16px;border-top:1px solid #E1EAE9;align-items:center}
+.prow:first-child{border-top:0;background:#F4F8F7;font-weight:700;color:#33524E}
+.pill-denied,.pill-ok,.pill-review{display:inline-block;padding:3px 10px;border-radius:5px;font-weight:700;font-size:13px}
+.pill-denied{background:#FFE3E8;color:#B3123A}.pill-ok{background:#DBF5EA;color:#0B7A4D}.pill-review{background:#FFF1C9;color:#8A5B00}
+.pdetail{margin-top:20px;border:1px solid #CFDDDB;border-radius:8px;padding:18px 20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 24px;font-size:15px}
+.pdetail dt{color:#5E7774;font-size:13px}.pdetail dd{font-weight:700}
+.pdetail .wide{grid-column:1/-1}
+/* public policy page */
+.doc{max-width:760px}
+.doc h3{font:700 30px/1.15 Georgia,serif;margin-bottom:6px}
+.doc .meta{color:#6B6B6B;font-size:14px;margin-bottom:20px}
+.doc p{font:16px/1.6 Georgia,serif;color:#333;margin-bottom:14px}
+.doc ol{font:16px/1.55 Georgia,serif;color:#222;padding-left:22px}
+.doc li{padding:6px 8px;margin:0 0 6px -8px;border-radius:6px;transition:background .3s}
+/* appeal form */
+.form{display:grid;gap:14px;max-width:780px}
+.field label{display:block;font-size:13px;color:#5E7774;margin-bottom:5px}
+.field div{border:1px solid #BCD0CD;border-radius:6px;padding:10px 12px;font-size:15px;background:#FBFDFD}
+.field .area{height:96px;overflow:hidden;line-height:1.5;color:#333}
+.files{display:flex;gap:8px;flex-wrap:wrap}.files span{background:#EEF4F3;border-radius:5px;padding:5px 10px;font-size:14px}
+.pbtn{justify-self:start;background:#0E5E55;color:#fff;border-radius:6px;padding:11px 20px;font-weight:700;font-size:15px}
+.confirm{display:none;border:2px solid #0B7A4D;background:#DBF5EA;border-radius:8px;padding:14px 18px;font-size:16px}
+.view.done .confirm{display:block}.view.done .pbtn{opacity:.45}
+/* letter draft */
+.letter{max-width:720px;margin:0 auto;font:16px/1.6 Georgia,serif;color:#222}
+.letter p{margin-bottom:12px}
+.paused{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:var(--marigold);border:2px solid var(--ink);border-radius:14px;padding:12px 20px;font:700 18px/1.2 var(--display);box-shadow:4px 4px 0 var(--ink);white-space:nowrap}
+/* overturned stamp */
+.stamp{position:absolute;right:64px;bottom:56px;transform:rotate(-8deg);border:5px solid var(--grass);color:var(--grass);border-radius:14px;padding:10px 22px;font:800 76px/1 var(--display);letter-spacing:-.02em;background:rgba(255,255,255,.9)}
+.stamp small{display:block;font:700 26px/1.2 var(--display);margin-top:4px}
+.view.on .stamp{animation:slam .55s cubic-bezier(.2,1.6,.4,1) .4s both}
+@keyframes slam{from{transform:rotate(-8deg) scale(2.4);opacity:0}to{transform:rotate(-8deg) scale(1);opacity:1}}
+
+/* agent highlight + ghost cursor */
+.hit{box-shadow:0 0 0 3px var(--cobalt);background:rgba(59,59,240,.08)!important;border-radius:6px}
+.ghost{position:absolute;left:0;top:0;width:34px;height:34px;pointer-events:none;z-index:5;transition:transform .9s cubic-bezier(.5,0,.2,1);filter:drop-shadow(2px 3px 0 rgba(28,20,70,.35))}
+.ghost .ring{position:absolute;left:-10px;top:-10px;width:22px;height:22px;border-radius:50%;border:3px solid var(--cobalt);opacity:0}
+.ghost.click .ring{animation:ring .5s ease-out}
+@keyframes ring{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.8)}}
+.ghost .who{position:absolute;left:26px;top:24px;background:var(--cobalt);color:#fff;font:700 13px/1 var(--display);padding:5px 8px;border-radius:7px;white-space:nowrap}
+
+.caption{display:flex;align-items:baseline;gap:16px;min-height:76px}
+.step-no{flex:none;font:800 18px/1 var(--display);background:var(--ink);color:var(--white);border-radius:10px;padding:9px 12px}
+.cap-text{font:700 34px/1.12 var(--display);letter-spacing:-.02em}
+.cap-text.swap{animation:capIn .35s ease-out}
+@keyframes capIn{from{opacity:0;transform:translateY(8px)}}
+
+/* ---------- phone / chat ---------- */
+.phone{background:var(--ink);border-radius:46px;padding:12px;min-height:0;display:flex;box-shadow:10px 10px 0 var(--cobalt)}
+.screen{flex:1;min-height:0;background:#FAF9FF;border-radius:36px;display:flex;flex-direction:column;overflow:hidden}
+.chat-head{display:flex;align-items:center;gap:12px;padding:20px 22px 14px;border-bottom:1px solid var(--line)}
+.chat-head .mark{width:44px;height:44px;border-radius:14px}
+.chat-head b{display:block;font:800 21px/1.1 var(--display)}
+.chat-head span{font-size:14px;color:var(--grass);font-weight:700}
+.thread{flex:1;overflow-y:auto;padding:18px 16px 24px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.day{align-self:center;font-size:13px;color:var(--ink-soft);margin:2px 0 6px}
+.msg{max-width:88%;font:500 19px/1.32 var(--display);letter-spacing:-.005em}
+.msg.in{animation:pop .4s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.97)}}
+.me{align-self:flex-end}
+.bot{align-self:flex-start}
+.bubble{padding:12px 16px;border-radius:22px}
+.me .bubble{background:var(--marigold);border-bottom-right-radius:6px}
+.bot .bubble{background:var(--white);border:2px solid var(--line);border-bottom-left-radius:6px}
+.bot .bubble.big{background:var(--grass);border-color:var(--grass);color:#fff;font-size:27px;line-height:1.15;font-weight:800;padding:18px 20px}
+.time{font:400 12px/1 var(--body);color:var(--ink-soft);margin-top:4px;padding:0 6px}
+.me .time{text-align:right}
+
+/* photo of the denial letter */
+.photo{width:210px;border-radius:18px;border-bottom-right-radius:6px;background:var(--marigold);padding:6px}
+.paper{background:#fff;border-radius:13px;padding:14px 14px 18px;transform:rotate(-2deg);position:relative;font:400 9px/1.3 var(--body);color:#555}
+.paper b{display:block;font:700 11px/1.2 Georgia,serif;color:#0E5E55;margin-bottom:6px}
+.paper i{display:block;height:5px;background:#E4E2EE;border-radius:3px;margin:5px 0}
+.paper i:nth-of-type(2n){width:72%}
+.paper em{position:absolute;right:10px;top:34px;transform:rotate(-14deg);border:2px solid var(--coral);color:var(--coral);font:800 14px/1 var(--display);font-style:normal;padding:3px 7px;border-radius:5px}
+
+/* rich cards */
+.card{background:var(--white);border:2px solid var(--ink);border-radius:20px;padding:16px 18px;font:400 15px/1.4 var(--body);width:100%}
+.bot.wide{max-width:94%;width:94%}
+.card h4{font:800 19px/1.2 var(--display);margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.card h4 small{font:700 13px/1 var(--body);color:var(--ink-soft);white-space:nowrap}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px}
+.kv dt{color:var(--ink-soft)}.kv dd{font-weight:700;text-align:right}
+.money{font:800 30px/1 var(--display);letter-spacing:-.02em}
+.reason{margin-top:12px;background:#FFE7EC;border-radius:12px;padding:10px 12px;color:#9C0F33;font-weight:700}
+.src{display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit}
+.src .ico{flex:none;width:40px;height:40px;border-radius:10px;background:var(--paper);display:grid;place-items:center;font:800 18px var(--display);color:var(--cobalt)}
+.src b{display:block;font:700 16px/1.2 var(--display)}
+.src span{color:var(--ink-soft);font-size:13px}
+.crit{list-style:none;padding:0;display:grid;gap:10px}
+.crit li{display:grid;grid-template-columns:28px 1fr;gap:10px}
+.tick{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font:800 15px var(--display)}
+.met .tick{background:var(--grass);color:#fff}
+.nc .tick{background:var(--paper);color:var(--ink-soft)}
+.crit b{display:block;font:700 15px/1.3 var(--body)}
+.crit p{color:var(--ink-soft);font-size:14px;margin-top:2px}
+.met p{color:#0B6E46}
+.crit .st{font:700 12px/1 var(--display);display:inline-block;margin-top:4px;padding:3px 7px;border-radius:6px}
+.met .st{background:#DBF5EA;color:#0B7A4D}.nc .st{background:var(--paper);color:var(--ink-soft)}
+.lettercard{max-height:220px;overflow:auto;font:14px/1.55 Georgia,serif;color:#2A2A2A;background:#FCFBFF;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.lettercard p{margin-bottom:9px}
+.approve{background:var(--cobalt);border-color:var(--cobalt);color:#fff}
+.approve h4{font-size:24px}
+.approve p{font-size:15px;opacity:.92;margin-bottom:14px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{border:2px solid var(--ink);border-radius:14px;padding:13px 18px;font:800 17px/1 var(--display)}
+.btn.primary{background:var(--marigold);color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.btn.primary:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.ghostbtn{background:transparent;color:#fff;border-color:rgba(255,255,255,.7)}
+.approved-note{display:flex;align-items:center;gap:8px;font:700 16px/1.2 var(--display);background:rgba(255,255,255,.16);border-radius:12px;padding:10px 12px}
+.track{list-style:none;padding:0;display:grid;gap:8px}
+.track li{display:flex;gap:10px;align-items:center}
+.track i{width:14px;height:14px;border-radius:50%;border:3px solid var(--grass);flex:none}
+.track .done i{background:var(--grass)}
+.track .wait i{border-color:var(--line)}
+.track .wait{color:var(--ink-soft)}
+.result{background:var(--grass);border-color:var(--ink);color:#fff}
+.result .kv dt{color:rgba(255,255,255,.8)}
+.typing{display:flex;gap:5px;padding:16px 18px}
+.typing i{width:9px;height:9px;border-radius:50%;background:var(--ink-soft);animation:bob 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bob{50%{transform:translateY(-5px);opacity:.4}}
+.composer{display:flex;gap:10px;padding:12px 16px 18px;border-top:1px solid var(--line)}
+.composer div{flex:1;border:2px solid var(--line);border-radius:16px;padding:11px 14px;color:var(--ink-soft);font-size:16px}
+.composer span{width:44px;height:44px;border-radius:14px;background:var(--cobalt);display:grid;place-items:center}
+
+/* ---------- small screens ---------- */
+@media (min-width:1500px) and (min-height:900px){.view>*:not(.paused):not(.stamp){zoom:1.18}}
+@media (max-width:1100px){
+  .app{grid-template-columns:minmax(0,1fr) 380px;gap:28px;padding:20px 24px}
+  .top{padding:20px 24px 0}.tag{display:none}
+  .cap-text{font-size:26px}
+}
+@media (max-width:860px){
+  body{font-size:16px}
+  .top{flex-direction:column;align-items:flex-start;gap:14px;padding:16px 16px 0}
+  .states{width:100%}.states button{flex:1;padding:9px 4px;font-size:14px}
+  .app{display:flex;flex-direction:column;height:auto;min-height:0;padding:16px;gap:22px}
+  .window{flex:none;height:340px;box-shadow:5px 5px 0 var(--ink)}
+  .view{padding:16px 18px}
+  .portal-head{margin:-16px -18px 14px;padding:12px 18px}
+  .portal-head span,.pnav{display:none}
+  .prow{grid-template-columns:1fr auto;font-size:13px}
+  .prow>:nth-child(2),.prow>:nth-child(3){display:none}
+  .pdetail{grid-template-columns:1fr 1fr;font-size:13px;padding:12px}
+  .doc h3{font-size:22px}.doc p,.doc ol,.letter{font-size:14px}
+  .stamp{right:16px;bottom:16px;font-size:30px}.stamp small{font-size:14px}
+  .paused{font-size:15px;white-space:normal;width:86%;text-align:center}
+  .caption{min-height:0}.cap-text{font-size:22px}
+  .phone{border-radius:0;padding:0;background:none;box-shadow:none}
+  .screen{border-radius:24px;border:2px solid var(--ink)}
+  .thread{overflow:visible}
+  .msg{font-size:17px}.bot .bubble.big{font-size:23px}
+  .ghost .who{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15a8 8 0 0 1 14-6"/><path d="M18 3v6h-6"/><path d="M8 20l3-3 2 2 5-6"/></svg></span>
+    Overturn
+    <span class="tag">Almost nobody appeals. Most who do, win.</span>
+  </div>
+  <nav class="states" aria-label="Demo state">
+    <button data-s="0">Investigating</button>
+    <button data-s="1">Review</button>
+    <button data-s="2">Filed</button>
+    <button data-s="3">Overturned</button>
+  </nav>
+</header>
+
+<main class="app">
+  <!-- what the agent is doing right now -->
+  <section class="stage" aria-label="Overturn's screen">
+    <div class="window">
+      <div class="chrome">
+        <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div class="url" id="url">member.bramblehealth.example/claims</div>
+        <span class="live" id="live"><i></i><span id="liveText">Overturn is driving</span></span>
+      </div>
+      <div class="viewport" id="vp">
+
+        <!-- 1. portal: the denial -->
+        <div class="view" data-view="portal">
+          <div class="portal-head"><b>Bramble Health Member Portal</b><span>Signed in as Jordan Ellis</span></div>
+          <div class="pnav"><span>Home</span><span class="cur" id="navClaims">Claims</span><span>Benefits</span><span>Appeals</span><span>Messages</span></div>
+          <div class="ptable">
+            <div class="prow"><span>Claim</span><span>Service</span><span>Billed</span><span>Status</span></div>
+            <div class="prow"><span>CLM-19877</span><span>Office visit, primary care</span><span>$180.00</span><span><span class="pill-ok">Paid</span></span></div>
+            <div class="prow" id="rowDenied"><span>CLM-20481</span><span>MRI lumbar spine without contrast</span><span>$1,240.00</span><span><span class="pill-denied">Denied</span></span></div>
+            <div class="prow"><span>CLM-19650</span><span>Physical therapy, 12 sessions</span><span>$960.00</span><span><span class="pill-ok">Paid</span></span></div>
+          </div>
+          <dl class="pdetail">
+            <div><dt>Member</dt><dd>Jordan Ellis</dd></div>
+            <div><dt>Plan</dt><dd>Bramble Silver PPO</dd></div>
+            <div><dt>Date of service</dt><dd>2026-10-14</dd></div>
+            <div><dt>CPT</dt><dd>72148</dd></div>
+            <div><dt>Appeal window</dt><dd>180 days</dd></div>
+            <div><dt>Billed</dt><dd>$1,240.00</dd></div>
+            <div class="wide" id="denyReason"><dt>Denial reason</dt><dd>MN-01 Not medically necessary</dd></div>
+          </dl>
+        </div>
+
+        <!-- 2. public web: coverage criteria -->
+        <div class="view" data-view="policy">
+          <div class="doc">
+            <h3>Lumbar spine MRI coverage policy</h3>
+            <div class="meta">Published clinical policy, Bramble Health</div>
+            <p>MRI of the lumbar spine is considered medically necessary when one or more of the following is documented in the medical record:</p>
+            <ol>
+              <li id="c1">Progressively severe symptoms despite conservative management.</li>
+              <li id="c2">Rapidly progressing neurological deficit, or major motor weakness.</li>
+              <li id="c3">Suspected spinal fracture secondary to trauma.</li>
+              <li id="c4">Spondylolisthesis not responding to 4 weeks of conservative therapy.</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- 3. letter waiting for approval -->
+        <div class="view" data-view="letter">
+          <div class="letter" id="letterDoc"></div>
+          <div class="paused" id="pausedBadge">Paused. Nothing is filed until Jordan approves.</div>
+        </div>
+
+        <!-- 4. portal: filing the appeal -->
+        <div class="view" data-view="file">
+          <div class="portal-head"><b>Bramble Health Member Portal</b><span>Signed in as Jordan Ellis</span></div>
+          <div class="pnav"><span>Home</span><span>Claims</span><span>Benefits</span><span class="cur">Appeals</span><span>Messages</span></div>
+          <div class="form">
+            <div class="field"><label>Claim being appealed</label><div>CLM-20481, MRI lumbar spine without contrast</div></div>
+            <div class="field"><label>Appeal letter</label><div class="area" id="fLetter">To Bramble Health Appeals, I am appealing the denial of claim CLM-20481 for Jordan Ellis...</div></div>
+            <div class="field"><label>Supporting records</label><div class="files" id="fFiles"><span>PT notes, 12 sessions.pdf</span><span>Neuro exam, 2 visits.pdf</span><span>Medication list.pdf</span></div></div>
+            <span class="pbtn" id="fSubmit">Submit appeal</span>
+            <div class="confirm" id="fConfirm"><b>Appeal received.</b> Confirmation APL-582014</div>
+          </div>
+        </div>
+
+        <!-- 5. portal: the result -->
+        <div class="view" data-view="won">
+          <div class="portal-head"><b>Bramble Health Member Portal</b><span>Signed in as Jordan Ellis</span></div>
+          <div class="pnav"><span>Home</span><span class="cur">Claims</span><span>Benefits</span><span>Appeals</span><span>Messages</span></div>
+          <div class="ptable">
+            <div class="prow"><span>Claim</span><span>Service</span><span>Billed</span><span>Status</span></div>
+            <div class="prow" id="rowWon"><span>CLM-20481</span><span>MRI lumbar spine without contrast</span><span>$1,240.00</span><span><span class="pill-ok">Approved</span></span></div>
+          </div>
+          <dl class="pdetail">
+            <div><dt>Appeal</dt><dd>APL-582014</dd></div>
+            <div><dt>Plan</dt><dd>Bramble Silver PPO</dd></div>
+            <div><dt>CPT</dt><dd>72148</dd></div>
+            <div class="wide" id="wonStatus"><dt>Appeal decision</dt><dd>Overturned - claim approved</dd></div>
+          </dl>
+          <div class="stamp">Overturned<small>claim approved</small></div>
+        </div>
+
+        <div class="ghost" id="ghost" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="34" height="34"><path d="M3 2l17 9-7.5 1.8L9 20z" fill="#3B3BF0" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <span class="ring"></span><span class="who">Overturn</span>
+        </div>
+      </div>
+    </div>
+    <div class="caption" aria-live="polite">
+      <span class="step-no" id="stepNo">1 of 6</span>
+      <span class="cap-text" id="cap">Reading the denial</span>
+    </div>
+  </section>
+
+  <!-- the conversation -->
+  <section class="phone" aria-label="Chat with Overturn">
+    <div class="screen">
+      <div class="chat-head">
+        <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15a8 8 0 0 1 14-6"/><path d="M18 3v6h-6"/><path d="M8 20l3-3 2 2 5-6"/></svg></span>
+        <div><b>Overturn</b><span id="presence">Working on your appeal</span></div>
+      </div>
+      <div class="thread" id="thread" aria-live="polite"></div>
+      <div class="composer" aria-hidden="true"><div>Message Overturn</div><span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const LETTER = `
+<p>To Bramble Health Appeals,</p>
+<p>I am appealing the denial of claim CLM-20481 for Jordan Ellis (Bramble Silver PPO): MRI lumbar spine without contrast, CPT 72148, performed 2026-10-14 and denied as MN-01 "Not medically necessary".</p>
+<p>Your Lumbar spine MRI coverage policy covers this MRI when any one listed criterion is documented. Two are met:</p>
+<p>1. Progressively severe symptoms despite conservative management. Jordan completed 8 weeks of conservative therapy, 12 PT sessions and daily naproxen 500 mg, with no improvement.</p>
+<p>2. Rapidly progressing neurological deficit, or major motor weakness. Exam shows left ankle dorsiflexion weakness 4/5 and reduced L5 sensation, worse than 3 weeks earlier.</p>
+<p>Please reverse the denial and pay the claim of $1,240.00. Records are attached.</p>
+<p>Sincerely,<br>Jordan Ellis</p>`;
+document.getElementById('letterDoc').innerHTML = LETTER;
+
+const CRITERIA = [
+  ['met','Progressively severe symptoms despite conservative management','8 weeks of conservative therapy: 12 PT sessions + daily naproxen 500 mg, no improvement','Met'],
+  ['met','Rapidly progressing neurological deficit, or major motor weakness','Left ankle dorsiflexion weakness 4/5, reduced L5 sensation, worse than 3 weeks earlier','Met'],
+  ['nc','Suspected spinal fracture secondary to trauma','','Not claimed'],
+  ['nc','Spondylolisthesis not responding to 4 weeks of conservative therapy','','Not claimed']
+];
+
+const me  = (html, t) => ({who:'me', html:`<div class="bubble">${html}</div>`, t});
+const bot = (html, t, cls='') => ({who:'bot', html:`<div class="bubble ${cls}">${html}</div>`, t});
+const card = (html, t) => ({who:'bot', wide:true, html, t});
+
+// messages added at each state; the thread is cumulative
+const CHAT = [
+  [
+    {who:'me', t:'2:02 PM', html:`<div class="photo" role="img" aria-label="Photo of the denial letter"><div class="paper"><b>Bramble Health</b>Notice of claim denial<i></i><i></i><i></i><i></i><i></i><i></i><em>DENIED</em></div></div>`},
+    me('Bramble denied my back MRI. Can you look?', '2:02 PM'),
+    bot('On it. I’m signing in to your Bramble portal to read the full denial.', '2:02 PM'),
+    card(`<div class="card"><h4>MRI lumbar spine without contrast <small>CLM-20481</small></h4>
+      <div class="money">$1,240.00</div>
+      <dl class="kv" style="margin-top:10px">
+        <dt>Member</dt><dd>Jordan Ellis</dd><dt>Plan</dt><dd>Bramble Silver PPO</dd>
+        <dt>CPT</dt><dd>72148</dd><dt>Date</dt><dd>2026-10-14</dd><dt>Time to appeal</dt><dd>180 days</dd>
+      </dl><div class="reason">MN-01 Not medically necessary</div></div>`, '2:03 PM'),
+    bot('They said your MRI wasn’t necessary. I think they’re wrong, here’s why.', '2:03 PM'),
+    bot('Bramble publishes the rules for when a lumbar MRI is covered. I found them and I’m checking your records against each one.', '2:04 PM'),
+    card(`<div class="card"><a class="src" href="https://example.org/policy" target="_blank" rel="noopener"><span class="ico">§</span><span><b>Lumbar spine MRI coverage policy</b><span>example.org/policy</span></span></a></div>`, '2:04 PM'),
+    {who:'bot', typing:true}
+  ],
+  [
+    card(`<div class="card"><h4>Your records vs. their rules <small>2 of 4 met</small></h4><ul class="crit">${
+      CRITERIA.map(([c,rule,ev,st]) => `<li class="${c}"><span class="tick">${c==='met'?'✓':'–'}</span><span><b>${rule}</b>${ev?`<p>${ev}</p>`:''}<span class="st">${st}</span></span></li>`).join('')
+    }</ul></div>`, '2:09 PM'),
+    bot('You meet two of their rules, and they only need one. I wrote the appeal letter.', '2:09 PM'),
+    card(`<div class="card"><h4>Appeal letter <small>to Bramble Health Appeals</small></h4><div class="lettercard">${LETTER}</div></div>`, '2:10 PM'),
+    {who:'bot', wide:true, approve:true, t:'2:10 PM'}
+  ],
+  [
+    me('Looks good. File it.', '2:14 PM'),
+    bot('Filed. Bramble confirmed they received it.', '2:15 PM'),
+    card(`<div class="card"><h4>Appeal filed <small>APL-582014</small></h4><ul class="track">
+      <li class="done"><i></i>You approved the letter, 2:14 PM</li>
+      <li class="done"><i></i>Filed in the Bramble portal, 2:15 PM</li>
+      <li class="wait"><i></i>Waiting for Bramble’s decision</li></ul></div>`, '2:15 PM'),
+    bot('I’ll check the portal every day and message you the moment they answer.', '2:15 PM')
+  ],
+  [
+    {who:'day', html:'Thursday'},
+    bot('They reversed it. Your $1,240 MRI is covered.', '9:31 AM', 'big'),
+    card(`<div class="card result"><h4>Overturned - claim approved</h4><dl class="kv">
+      <dt>Claim</dt><dd>CLM-20481</dd><dt>Appeal</dt><dd>APL-582014</dd><dt>Covered</dt><dd>$1,240.00</dd></dl></div>`, '9:31 AM'),
+    me('No way. Thank you!!', '9:33 AM'),
+    bot('Almost nobody appeals. Most who do, win. You just did.', '9:33 AM')
+  ]
+];
+
+// what the agent's screen shows in each state: scenes loop, steps move the cursor
+const STAGE = [
+  {live:true, presence:'Working on your appeal', scenes:[
+    {view:'portal', url:'member.bramblehealth.example/claims', steps:[
+      ['#navClaims', 1, 'Opening your claims on Bramble’s portal'],
+      ['#rowDenied', 1, 'Found it: CLM-20481, denied'],
+      ['#denyReason', 1, 'Reading why: MN-01, not medically necessary']]},
+    {view:'policy', url:'example.org/policy', steps:[
+      ['#c1', 2, 'Finding Bramble’s published coverage rules'],
+      ['#c1', 3, 'Rule 1: symptoms got worse despite treatment'],
+      ['#c2', 3, 'Rule 2: weakness that is getting worse'],
+      ['#c3', 3, 'Rule 3: fracture after trauma, not your case']]}]},
+  {live:false, presence:'Waiting for your OK', scenes:[
+    {view:'letter', url:'overturn draft: appeal letter for CLM-20481', steps:[
+      ['#pausedBadge', 4, 'Waiting for you. Nothing is filed yet.']]}]},
+  {live:true, presence:'Following up daily', scenes:[
+    {view:'file', url:'member.bramblehealth.example/appeals/new', steps:[
+      ['#fLetter', 5, 'Pasting your approved letter'],
+      ['#fFiles', 5, 'Attaching your PT and neuro records'],
+      ['#fSubmit', 5, 'Filing the appeal', 'done'],
+      ['#fConfirm', 5, 'Filed. Confirmation APL-582014']]}]},
+  {live:false, presence:'Appeal won', scenes:[
+    {view:'won', url:'member.bramblehealth.example/claims/CLM-20481', steps:[
+      ['#rowWon', 6, 'Checking the portal for a decision'],
+      ['#wonStatus', 6, 'Overturned - claim approved']]}]}
+];
+
+const $ = s => document.querySelector(s);
+const thread = $('#thread'), ghost = $('#ghost'), vp = $('#vp');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let state = -1, approved = false, run = 0;
+
+function msgHTML(m){
+  if (m.who === 'day') return `<div class="day">${m.html}</div>`;
+  if (m.typing) return `<div class="msg bot"><div class="bubble typing" aria-label="Overturn is typing"><i></i><i></i><i></i></div></div>`;
+  let html = m.html;
+  if (m.approve){
+    html = `<div class="card approve"><h4>Ready to file?</h4><p>I’ll send this letter and your records to Bramble Health Appeals. Nothing gets filed until you say so.</p>${
+      approved ? `<div class="approved-note">✓ You approved this at 2:14 PM</div>`
+               : `<div class="actions"><button class="btn primary" data-approve>Approve and file</button><button class="btn ghostbtn">Edit first</button></div>`}</div>`;
+  }
+  return `<div class="msg ${m.who}${m.wide?' wide':''}">${html}${m.t?`<div class="time">${m.t}</div>`:''}</div>`;
+}
+
+function renderChat(prev){
+  const parts = [];
+  CHAT.slice(0, state + 1).forEach((group, gi) => group.forEach(m => {
+    if (m.typing && gi < state) return;            // typing dot only while investigating
+    const el = msgHTML(m);
+    parts.push(gi > prev ? el.replace('class="msg', 'class="msg in') : el);
+  }));
+  thread.innerHTML = `<div class="day">Today</div>` + parts.join('');
+  // stagger only the newly added messages
+  [...thread.querySelectorAll('.msg.in')].forEach((el, i) => el.style.animationDelay = (i * 0.18) + 's');
+  requestAnimationFrame(() => {
+    if (matchMedia('(max-width:860px)').matches) return;   // page scrolls on phones
+    thread.scrollTop = thread.scrollHeight;
+  });
+}
+
+function moveGhost(sel, click){
+  const t = vp.querySelector('.view.on ' + sel);
+  if (!t) return;
+  const a = t.getBoundingClientRect(), b = vp.getBoundingClientRect();
+  const x = Math.min(a.left - b.left + Math.min(a.width * 0.35, 140), b.width - 40);
+  const y = Math.min(a.top - b.top + a.height * 0.6, b.height - 40);
+  ghost.style.transform = `translate(${x}px,${y}px)`;
+  vp.querySelectorAll('.hit').forEach(e => e.classList.remove('hit'));
+  setTimeout(() => {
+    t.classList.add('hit');
+    if (click){ ghost.classList.remove('click'); void ghost.offsetWidth; ghost.classList.add('click'); }
+  }, reduce ? 0 : 850);
+}
+
+function setCaption(no, text){
+  $('#stepNo').textContent = `${no} of 6`;
+  const c = $('#cap');
+  c.textContent = text;
+  c.classList.remove('swap'); void c.offsetWidth; c.classList.add('swap');
+}
+
+function playStage(){
+  const my = ++run, cfg = STAGE[state];
+  $('#live').classList.toggle('idle', !cfg.live);
+  $('#liveText').textContent = cfg.live ? 'Overturn is driving' : (state === 1 ? 'Paused for you' : 'Done');
+  $('#presence').textContent = cfg.presence;
+  const queue = cfg.scenes.flatMap(sc => sc.steps.map((st, i) => ({sc, st, first: i === 0})));
+  let i = 0;
+  const tick = () => {
+    if (my !== run) return;
+    const {sc, st, first} = queue[i % queue.length];
+    if (first){
+      vp.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.dataset.view === sc.view));
+      vp.querySelector('.view.on').classList.remove('done');
+      $('#url').textContent = sc.url;
+    }
+    const [sel, no, text, addDone] = st;
+    if (addDone) setTimeout(() => my === run && vp.querySelector('.view.on').classList.add('done'), reduce ? 0 : 900);
+    setTimeout(() => my === run && (moveGhost(sel, cfg.live), setCaption(no, text)), first ? 380 : 0);
+    i++;
+    // reduced motion: hold on the last step instead of looping
+    if (reduce && i >= queue.length) return;
+    if (queue.length > 1) setTimeout(tick, 2600);
+  };
+  tick();
+}
+
+function setState(s){
+  if (s === state) return;
+  const prev = state;
+  state = s;
+  approved = s >= 2;
+  document.querySelectorAll('.states button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === s));
+  renderChat(s > prev ? prev : s - 1);
+  playStage();
+}
+
+document.querySelector('.states').addEventListener('click', e => {
+  const b = e.target.closest('button[data-s]');
+  if (b) setState(+b.dataset.s);
+});
+thread.addEventListener('click', e => { if (e.target.closest('[data-approve]')) setState(2); });
+addEventListener('resize', () => { const h = vp.querySelector('.hit'); if (h) moveGhost('#' + h.id, false); });
+
+setState(0);
+</script>
+</body>
+</html>

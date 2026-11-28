@@ -1,0 +1,77 @@
+{
+ "criteria": {
+  "source_title": "Magnetic Resonance Imaging (MRI) and Computed Tomography (CT) of the Spine \u2014 Clinical Policy Bulletin 0236",
+  "source_url": "https://www.aetna.com/cpb/medical/data/200_299/0236.html",
+  "criteria": [
+   {
+    "text": "Clinical evidence of spinal stenosis"
+   },
+   {
+    "text": "Clinical suspicion of a spinal cord or cauda equina compression syndrome"
+   },
+   {
+    "text": "Congenital anomalies or deformities of the spine"
+   },
+   {
+    "text": "Diagnosis and evaluation of lumbar epidural lipomatosis"
+   },
+   {
+    "text": "Evaluation of recurrent symptoms after spinal surgery"
+   },
+   {
+    "text": "Evaluation prior to epidural injection to rule out tumor or infection and to delineate the optimal anatomical location for performing the injection"
+   },
+   {
+    "text": "Follow-up of evaluation for spinal malignancy or spinal infection"
+   },
+   {
+    "text": "Known or suspected myelopathy (e.g., multiple sclerosis) for initial diagnosis when MRI of the brain is negative or symptoms mimic those of other spinal or brainstem lesions"
+   },
+   {
+    "text": "Known or suspected primary spinal cord tumors (malignant or non-malignant)"
+   },
+   {
+    "text": "Persistent back or neck pain with radiculopathy as evidenced by pain plus objective findings of motor or reflex changes in the consecutive nerve root distribution, and no improvement after 6 weeks of conservative therapy (conservative therapy = moderate activity, analgesics, non-steroidal anti-inflammatory drugs, muscle relaxants)"
+   },
+   {
+    "text": "Primary spinal bone tumors or suspected vertebral, paraspinal, or intraspinal metastases"
+   },
+   {
+    "text": "Progressively severe symptoms despite conservative management"
+   },
+   {
+    "text": "Rapidly progressing neurological deficit, or major motor weakness"
+   },
+   {
+    "text": "Severe back pain (e.g., requiring hospitalization)"
+   },
+   {
+    "text": "Spondylolisthesis and degenerative disease of the spine that has not responded to 4 weeks of conservative therapy (conservative therapy = moderate activity, analgesics, non-steroidal anti-inflammatory drugs, muscle relaxants)"
+   },
+   {
+    "text": "Suspected infectious process (e.g., osteomyelitis epidural abscess of the spine or soft tissue)"
+   },
+   {
+    "text": "Suspected spinal cord injury secondary to trauma"
+   },
+   {
+    "text": "Suspected spinal fracture and/or dislocation secondary to trauma (if plain films are not conclusive)"
+   },
+   {
+    "text": "Suspected transverse myelitis"
+   }
+  ]
+ },
+ "facts": {
+  "claim_id": "CLM-20481",
+  "member_name": "Jordan Ellis",
+  "plan": "Bramble Silver PPO",
+  "service": "MRI lumbar spine without contrast",
+  "cpt_code": "72148",
+  "date_of_service": "2026-10-14",
+  "reason_code": "MN-01",
+  "denial_reason": "Advanced imaging of the lumbar spine is not considered medically necessary for low back pain unless the member has completed at least 6 weeks of conservative therapy, or has red-flag signs such as a progressive neurological deficit. The submitted claim did not document these criteria.",
+  "criteria_cited": "At least 6 weeks of conservative therapy completed, OR red-flag signs such as a progressive neurological deficit",
+  "appeal_deadline_days": 180
+ }
+}

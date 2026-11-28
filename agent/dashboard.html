@@ -63,6 +63,7 @@ textarea{width:100%;min-height:300px;background:var(--bg);color:var(--ink);borde
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : "#"; } catch { return "#"; } };
 let letterTouched = false;
 $("letter").addEventListener("input", () => letterTouched = true);
 const post = (url, body) => fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : null});
@@ -74,7 +75,7 @@ $("overturn").onclick = () => post("/api/demo/overturn");
 function render(s) {
   $("steps").innerHTML = "<h2>Agent progress</h2>" + Object.values(s.steps).map(st => `
     <div class="step ${st.status}"><div class="dot"></div><div>${esc(st.name)}
-      ${st.view ? `<br><a href="${esc(st.view)}" target="_blank" rel="noopener">Watch the H agent live</a>` : ""}
+      ${st.view ? `<br><a href="${esc(safeUrl(st.view))}" target="_blank" rel="noopener">Watch the H agent live</a>` : ""}
       ${st.error ? `<div class="err">${esc(st.error)}</div>` : ""}</div></div>`).join("");
   const f = s.facts;
   $("factsPanel").classList.toggle("hidden", !f);
@@ -83,7 +84,7 @@ function render(s) {
     .map(([k, v]) => `<div class="fact"><b>${k}</b>${esc(v)}</div>`).join("");
   $("evPanel").classList.toggle("hidden", !s.criteria);
   if (s.criteria) {
-    $("source").innerHTML = `Source: <a style="color:var(--accent)" href="${esc(s.criteria.source_url)}" target="_blank" rel="noopener">${esc(s.criteria.source_title)}</a>`;
+    $("source").innerHTML = `Source: <a style="color:var(--accent)" href="${esc(safeUrl(s.criteria.source_url))}" target="_blank" rel="noopener">${esc(s.criteria.source_title)}</a>`;
     $("ev").innerHTML = "<tr><th>Criterion</th><th>Your records</th><th></th></tr>" + s.evidence.map(e =>
       `<tr><td>${esc(e.criterion)}</td><td>${esc(e.evidence || "Not claimed")}</td><td class="${e.met ? "met" : "no"}">${e.met ? "✓ Met" : "—"}</td></tr>`).join("");
   }

@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overturn Case File</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Schibsted+Grotesk:wght@400;500;600;800;900&family=Caveat:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --folder: #cdb98f;
+    --folder-deep: #b49f72;
+    --folder-ink: #3d3420;
+    --paper: #fbf8f1;
+    --sheet-white: #ffffff;
+    --ink: #1d2338;
+    --ink-soft: #4b5168;
+    --ink-faint: #666a77;
+    --rule: #ddd5c3;
+    --marker: rgba(250, 226, 70, .72);
+    --pencil: #2f5aa8;
+    --stamp: #c21f2b;
+    --serif: "Newsreader", Georgia, serif;
+    --sans: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+    --hand: "Caveat", "Bradley Hand", cursive;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(120% 80% at 50% 0%, #d6c39a 0%, var(--folder) 55%, var(--folder-deep) 100%);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.55;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--pencil); outline-offset: 3px; }
+
+  /* Folder chrome */
+  .folder { max-width: 1480px; margin: 0 auto; padding: 22px 56px 40px; }
+  .folder-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+  .brand { font-family: var(--serif); font-weight: 600; font-size: 30px; letter-spacing: -.01em; color: var(--folder-ink); padding-bottom: 14px; }
+  .brand span { font-style: italic; font-weight: 400; font-size: 17px; margin-left: 14px; color: rgba(61,52,32,.75); }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button {
+    font: 500 15px/1 var(--sans);
+    color: var(--folder-ink);
+    background: #e3d4b0;
+    border: 0;
+    border-radius: 7px 7px 0 0;
+    padding: 12px 20px 13px;
+    cursor: pointer;
+    box-shadow: inset 0 -6px 8px -6px rgba(61,52,32,.25);
+  }
+  .tabs button:hover { background: #ebdfc2; }
+  .tabs button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: none; font-weight: 600; }
+  .tabs kbd { font: inherit; color: var(--ink-faint); margin-left: 6px; font-size: 12px; }
+
+  .sheet {
+    position: relative;
+    background: var(--paper);
+    border-radius: 0 0 3px 3px;
+    padding: 40px 64px 64px;
+    box-shadow: 0 1px 0 rgba(61,52,32,.18), 0 30px 60px -30px rgba(40,30,10,.45);
+    overflow: hidden;
+  }
+  .sheet.thud { animation: thud .38s ease-out; }
+  @keyframes thud { 0% { transform: translateY(0); } 30% { transform: translateY(3px) rotate(.08deg); } 60% { transform: translateY(-1px); } 100% { transform: none; } }
+
+  /* Caption */
+  .caption { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: end; padding-bottom: 28px; border-bottom: 2px solid var(--ink); }
+  .caption-matter { font-style: italic; font-size: 19px; color: var(--ink-soft); margin: 0 0 4px; }
+  .caption h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(40px, 5.2vw, 80px); line-height: .98; letter-spacing: -.025em; margin: 0; font-variation-settings: "opsz" 72; }
+  .caption h1 em { font-weight: 400; font-size: .55em; vertical-align: .25em; margin: 0 .12em; color: var(--ink-soft); }
+  .status { text-align: right; max-width: 420px; }
+  .status-line { font-size: 30px; font-style: italic; line-height: 1.1; margin: 0 0 6px; }
+  .status-sub { font: 400 15px/1.4 var(--sans); color: var(--ink-soft); margin: 0; }
+  .status[data-tone="win"] .status-line { color: var(--stamp); font-style: normal; font-weight: 600; }
+
+  /* Body grid */
+  .file { display: grid; grid-template-columns: 360px 1fr; gap: 64px; padding-top: 36px; }
+  .docket { position: sticky; top: 24px; align-self: start; }
+  .docket h2, .doc h2 { font: 600 15px/1.2 var(--sans); color: var(--ink); margin: 0 0 18px; }
+  .docket h2 small { font-weight: 400; color: var(--ink-faint); margin-left: 6px; }
+
+  .day { font: 500 13px/1 var(--sans); color: var(--ink-faint); margin: 22px 0 10px 28px; }
+  .day:first-of-type { margin-top: 0; }
+  .entries { list-style: none; margin: 0; padding: 0; position: relative; }
+  .entries::before { content: ""; position: absolute; left: 7px; top: 6px; bottom: 6px; width: 1px; background: var(--ink); opacity: .35; }
+  .entry { position: relative; padding: 0 0 16px 28px; }
+  .entry::before { content: ""; position: absolute; left: 3px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--paper); border: 1.5px solid var(--ink); }
+  .entry time { display: block; font: 600 14px/1.2 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); margin-bottom: 2px; }
+  .entry p { margin: 0; font-size: 17px; line-height: 1.4; }
+  .entry.live::before { background: var(--pencil); border-color: var(--pencil); animation: pulse 1.6s ease-out infinite; }
+  .entry.live time { color: var(--pencil); }
+  .entry.live time::after { content: "now"; font-weight: 500; margin-left: 8px; }
+  .entry.live a { color: var(--pencil); font: 600 15px/1.4 var(--sans); display: inline-block; margin-top: 4px; }
+  .entry.win::before { background: var(--stamp); border-color: var(--stamp); }
+  .entry.win p { color: var(--stamp); font-weight: 600; }
+  .entry.is-new { animation: write .7s cubic-bezier(.3,.7,.2,1) both; animation-delay: var(--d, 0s); }
+  @keyframes write { from { clip-path: inset(0 100% 0 0); opacity: .2; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(47,90,168,.5); } 100% { box-shadow: 0 0 0 10px rgba(47,90,168,0); } }
+
+  /* Documents column */
+  .docs { min-width: 0; display: flex; flex-direction: column; gap: 56px; }
+  .doc[hidden], [data-from][hidden] { display: none !important; }
+
+  /* Denial letter: the insurer's paper, not ours */
+  .denial-wrap { display: grid; grid-template-columns: 1fr 190px; gap: 28px; align-items: start; }
+  .denial {
+    background: var(--sheet-white);
+    padding: 30px 36px 28px;
+    transform: rotate(-.5deg);
+    box-shadow: 0 1px 0 var(--rule), 0 18px 30px -22px rgba(29,35,56,.45);
+    border-top: 5px solid #3c6e5a;
+  }
+  .lh { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--sans); margin-bottom: 18px; }
+  .lh strong { font-weight: 800; font-size: 18px; color: #2c5a48; letter-spacing: -.01em; }
+  .lh span { font-size: 13px; color: var(--ink-faint); }
+  .denial p { font-family: var(--sans); font-size: 16px; line-height: 1.6; margin: 0 0 12px; color: #2a2e3a; max-width: 62ch; }
+  mark {
+    background: linear-gradient(100deg, transparent 0 1%, var(--marker) 2% 97%, transparent 99%) no-repeat 0 60% / 100% 78%;
+    color: inherit; padding: 0 3px; margin: 0 -3px;
+    box-decoration-break: clone; -webkit-box-decoration-break: clone;
+    animation: swipe 1s .5s cubic-bezier(.6,.1,.3,1) both;
+  }
+  @keyframes swipe { from { background-size: 0% 78%; } to { background-size: 100% 78%; } }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid #e6e2d8; font-family: var(--sans); }
+  .facts div { min-width: 0; }
+  .facts dt { font-size: 12px; color: var(--ink-faint); }
+  .facts dd { margin: 2px 0 0; font-size: 15px; font-weight: 500; color: #2a2e3a; font-variant-numeric: tabular-nums; }
+
+  .note { font-family: var(--hand); font-size: 25px; line-height: 1.05; color: var(--pencil); transform: rotate(-2deg); margin: 0; }
+  .note::before { content: ""; display: block; width: 44px; height: 2px; background: var(--pencil); opacity: .5; margin-bottom: 8px; border-radius: 2px; transform: rotate(-6deg); }
+
+  .doc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule); padding-bottom: 10px; margin-bottom: 4px; }
+  .doc-head h2 { margin: 0; }
+  .doc-head p { margin: 0; font: 400 14px/1.3 var(--sans); color: var(--ink-faint); }
+
+  .policy { font-size: 20px; line-height: 1.5; max-width: 60ch; margin: 18px 0 0; }
+  .policy a { font-style: italic; }
+
+  /* Exhibits */
+  .exhibits { list-style: none; margin: 0; padding: 0; }
+  .ex { display: grid; grid-template-columns: 112px minmax(0, 1fr) 180px; gap: 24px; padding: 22px 0; border-bottom: 1px solid var(--rule); }
+  .ex-label { font-style: italic; font-size: 24px; line-height: 1.1; }
+  .ex-label b { display: block; font: 600 14px/1.2 var(--sans); font-style: normal; margin-top: 8px; }
+  .ex-label b.met { color: var(--ink); }
+  .ex-label b.met::before { content: "\2713"; margin-right: 5px; color: var(--pencil); }
+  .ex-crit { font: 400 15px/1.45 var(--sans); color: var(--ink-soft); margin: 0 0 8px; }
+  .ex-crit::before { content: "Policy: "; font-weight: 600; color: var(--ink); }
+  .ex-evid { font-size: 21px; line-height: 1.4; margin: 0; }
+  .ex.off { color: var(--ink-faint); }
+  .ex.off .ex-label { font-size: 18px; color: var(--ink-faint); }
+  .ex.off .ex-crit, .ex.off .ex-crit::before { color: var(--ink-faint); }
+  .ex.off .ex-evid { font-size: 17px; font-style: italic; }
+  .ex .note { font-size: 23px; }
+  .reading { color: var(--pencil); font-style: italic; }
+  .reading::after { content: ""; display: inline-block; width: 2px; height: 1em; background: var(--pencil); margin-left: 3px; vertical-align: -2px; animation: caret 1s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+
+  /* Appeal letter */
+  .letter {
+    background: var(--sheet-white);
+    padding: 52px 64px 44px;
+    box-shadow: 0 1px 0 var(--rule), 0 24px 40px -28px rgba(29,35,56,.4);
+    max-width: 780px;
+  }
+  .letter .addr { display: flex; justify-content: space-between; gap: 24px; font: 400 15px/1.5 var(--sans); color: var(--ink-soft); margin-bottom: 32px; }
+  .letter .re { font-weight: 600; font-size: 19px; margin: 0 0 22px; }
+  .letter p { font-size: 19px; line-height: 1.65; margin: 0 0 16px; max-width: 64ch; hyphens: auto; }
+  .letter cite { font-style: normal; font-weight: 600; }
+  .sig { margin-top: 26px; }
+  .sig-mark { font-family: var(--hand); font-size: 42px; line-height: 1; color: var(--ink); min-height: 44px; border-bottom: 1px solid var(--ink-faint); width: 260px; padding-left: 6px; }
+  .sig-mark.pending { color: var(--ink-faint); font: italic 400 16px/44px var(--serif); }
+  .sig-name { font: 400 15px/1.4 var(--sans); color: var(--ink-soft); margin-top: 6px; }
+
+  .approve { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 24px; padding: 22px 26px; border: 1.5px solid var(--ink); max-width: 780px; }
+  .approve p { margin: 0; font-size: 19px; }
+  .approve p small { display: block; font: 400 14px/1.4 var(--sans); color: var(--ink-soft); margin-top: 2px; }
+  .btn {
+    font: 600 17px/1 var(--sans);
+    background: var(--ink); color: var(--paper);
+    border: 0; border-radius: 2px;
+    padding: 17px 28px;
+    cursor: pointer; white-space: nowrap;
+    box-shadow: 0 2px 0 #0a0d18;
+  }
+  .btn:hover { background: #2b3456; }
+  .btn:active { transform: translateY(2px); box-shadow: none; }
+
+  /* Receipt and outcome */
+  .receipt { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin: 18px 0 0; }
+  .receipt dt { font: 400 13px/1.3 var(--sans); color: var(--ink-faint); }
+  .receipt dd { margin: 4px 0 0; font-size: 22px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .receipt dd.big { font-weight: 600; letter-spacing: .01em; }
+  .outcome { display: flex; align-items: baseline; gap: 28px; flex-wrap: wrap; padding: 26px 0 0; }
+  .outcome strong { font-size: clamp(56px, 7vw, 104px); font-weight: 500; line-height: .9; letter-spacing: -.03em; color: var(--stamp); }
+  .outcome span { font-size: 24px; font-style: italic; max-width: 22ch; line-height: 1.25; }
+
+  /* The stamp */
+  .stamp {
+    position: absolute; z-index: 5;
+    top: 96px; right: 12%;
+    pointer-events: none;
+    color: var(--stamp);
+    border: 7px double currentColor;
+    border-radius: 10px;
+    padding: 14px 34px 12px;
+    text-align: center;
+    transform: rotate(-11deg);
+    mix-blend-mode: multiply;
+    filter: url(#ink);
+    opacity: .9;
+  }
+  .stamp b { display: block; font: 900 clamp(48px, 6.4vw, 118px)/1 var(--sans); letter-spacing: .04em; }
+  .stamp i { display: block; font: 600 clamp(14px, 1.3vw, 22px)/1.2 var(--sans); font-style: normal; letter-spacing: .02em; margin-top: 6px; }
+  .stamp.slam { animation: slam .55s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes slam {
+    0% { opacity: 0; transform: rotate(-4deg) scale(2.6); }
+    55% { opacity: .95; transform: rotate(-12deg) scale(.96); }
+    100% { opacity: .9; transform: rotate(-11deg) scale(1); }
+  }
+
+  .tagline { text-align: center; font-style: italic; font-size: 22px; color: var(--folder-ink); margin: 28px 0 0; }
+
+  @media (max-width: 1100px) {
+    .folder { padding: 16px 16px 32px; }
+    .sheet { padding: 28px 28px 44px; }
+    .file { grid-template-columns: 1fr; gap: 40px; }
+    .docket { position: static; }
+    .caption { grid-template-columns: 1fr; gap: 16px; }
+    .status { text-align: left; }
+  }
+  @media (max-width: 720px) {
+    body { font-size: 17px; }
+    .folder-top { flex-direction: column; align-items: stretch; gap: 8px; }
+    .brand { padding-bottom: 0; font-size: 26px; }
+    .brand span { display: block; margin: 2px 0 0; font-size: 15px; }
+    .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+    .tabs button { padding: 11px 4px 12px; font-size: 13px; }
+    .tabs kbd { display: none; }
+    .sheet { padding: 22px 16px 36px; }
+    .caption-matter { font-size: 16px; }
+    .status-line { font-size: 24px; }
+    .denial-wrap { grid-template-columns: 1fr; gap: 14px; }
+    .denial { padding: 22px 18px; transform: none; }
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ex { grid-template-columns: 1fr; gap: 8px; }
+    .ex-label { display: flex; align-items: baseline; gap: 12px; }
+    .ex-label b { margin: 0; }
+    .ex-evid { font-size: 19px; }
+    .letter { padding: 28px 20px; }
+    .letter .addr { flex-direction: column; gap: 10px; }
+    .letter p { font-size: 17px; }
+    .sig-mark { width: 100%; }
+    .approve { flex-direction: column; align-items: stretch; padding: 18px; }
+    .btn { width: 100%; }
+    .receipt { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stamp { top: 120px; right: 4%; padding: 10px 16px; border-width: 5px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- worn rubber-stamp ink: slight edge wobble plus speckled gaps -->
+  <filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="3" result="warp"/>
+    <feDisplacementMap in="SourceGraphic" in2="warp" scale="4" result="wobble"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="8" result="grain"/>
+    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2 1.9" result="speckle"/>
+    <feComposite in="wobble" in2="speckle" operator="in"/>
+  </filter>
+</svg>
+
+<div class="folder">
+  <header class="folder-top">
+    <div class="brand">Overturn<span>Almost nobody appeals. Most who do, win.</span></div>
+    <nav class="tabs" aria-label="Demo state">
+      <button type="button" data-state="0">Investigating<kbd>1</kbd></button>
+      <button type="button" data-state="1">Review<kbd>2</kbd></button>
+      <button type="button" data-state="2">Filed<kbd>3</kbd></button>
+      <button type="button" data-state="3">Overturned<kbd>4</kbd></button>
+    </nav>
+  </header>
+
+  <main class="sheet" id="sheet">
+    <div class="stamp" id="stamp" hidden aria-hidden="true"><b>OVERTURNED</b><i>Claim approved 11 Dec 2026</i></div>
+
+    <section class="caption">
+      <div>
+        <p class="caption-matter">In the matter of claim CLM-20481</p>
+        <h1>Jordan Ellis <em>v.</em> Bramble Health</h1>
+      </div>
+      <div class="status" id="status" aria-live="polite">
+        <p class="status-line" id="statusLine"></p>
+        <p class="status-sub" id="statusSub"></p>
+      </div>
+    </section>
+
+    <div class="file">
+      <aside class="docket" aria-label="What the agent did">
+        <h2>Record of work <small>written by the agent</small></h2>
+        <div id="timeline"></div>
+      </aside>
+
+      <div class="docs">
+        <section class="doc" id="denial" aria-labelledby="h-denial">
+          <div class="doc-head"><h2 id="h-denial">The denial</h2><p>Read from the Bramble Health portal at 09:42</p></div>
+          <div class="denial-wrap" style="margin-top:22px">
+            <article class="denial">
+              <div class="lh"><strong>Bramble Health</strong><span>Explanation of benefits</span></div>
+              <p>Dear Jordan Ellis,</p>
+              <p>We reviewed your claim for an MRI of the lumbar spine without contrast. <mark>This claim is denied. Reason MN-01: Not medically necessary.</mark> You may appeal this decision within 180 days.</p>
+              <dl class="facts">
+                <div><dt>Claim</dt><dd>CLM-20481</dd></div>
+                <div><dt>Plan</dt><dd>Bramble Silver PPO</dd></div>
+                <div><dt>Date of service</dt><dd>2026-10-14</dd></div>
+                <div><dt>Service</dt><dd>MRI lumbar spine without contrast</dd></div>
+                <div><dt>CPT</dt><dd>72148</dd></div>
+                <div><dt>Billed</dt><dd>$1,240.00</dd></div>
+              </dl>
+            </article>
+            <p class="note">One reason only. Prove it was necessary and the denial falls.</p>
+          </div>
+        </section>
+
+        <section class="doc" id="policy" aria-labelledby="h-policy">
+          <div class="doc-head"><h2 id="h-policy">The insurer's own rules</h2><p>Found on the public web at 09:44</p></div>
+          <p class="policy">Bramble covers a lumbar spine MRI when the patient meets any one of four criteria, set out in its <a href="https://example.org/policy" target="_blank" rel="noopener">Lumbar spine MRI coverage policy</a>. Each one is checked against Jordan's medical records below.</p>
+        </section>
+
+        <section class="doc" id="exhibits" aria-labelledby="h-ex">
+          <div class="doc-head"><h2 id="h-ex">Evidence</h2><p data-from="0" data-to="0">Matching records now</p><p data-from="1">2 of 4 criteria met</p></div>
+          <ol class="exhibits">
+            <li class="ex">
+              <div class="ex-label">Exhibit A<b class="met">Met</b></div>
+              <div>
+                <p class="ex-crit">Progressively severe symptoms despite conservative management</p>
+                <p class="ex-evid">8 weeks of conservative therapy: 12 PT sessions + daily naproxen 500 mg, no improvement</p>
+              </div>
+              <p class="note">Every PT visit is documented. Hard to argue with.</p>
+            </li>
+            <li class="ex">
+              <div class="ex-label">Exhibit B<b class="met" data-from="1">Met</b></div>
+              <div>
+                <p class="ex-crit">Rapidly progressing neurological deficit, or major motor weakness</p>
+                <p class="ex-evid" data-from="1">Left ankle dorsiflexion weakness 4/5, reduced L5 sensation, worse than 3 weeks earlier</p>
+                <p class="ex-evid reading" data-from="0" data-to="0">Reading Jordan's neurology notes</p>
+              </div>
+              <p class="note" data-from="1">Worse in 3 weeks means progressing. That is the policy's word.</p>
+            </li>
+            <li class="ex off" data-from="1">
+              <div class="ex-label">Not used<b>Not claimed</b></div>
+              <div>
+                <p class="ex-crit">Suspected spinal fracture secondary to trauma</p>
+                <p class="ex-evid">No trauma in the record, so the appeal does not rely on it.</p>
+              </div>
+              <span></span>
+            </li>
+            <li class="ex off" data-from="1">
+              <div class="ex-label">Not used<b>Not claimed</b></div>
+              <div>
+                <p class="ex-crit">Spondylolisthesis not responding to 4 weeks of conservative therapy</p>
+                <p class="ex-evid">No spondylolisthesis on file, so the appeal does not rely on it.</p>
+              </div>
+              <span></span>
+            </li>
+          </ol>
+        </section>
+
+        <section class="doc" id="letter" data-from="1" aria-labelledby="h-letter">
+          <div class="doc-head"><h2 id="h-letter">The appeal letter</h2><p>Drafted by the agent at 09:49</p></div>
+          <article class="letter" style="margin-top:22px">
+            <div class="addr">
+              <div>Bramble Health Appeals<br>Member appeals and grievances</div>
+              <div>Jordan Ellis<br>Bramble Silver PPO<br>28 November 2026</div>
+            </div>
+            <p class="re">Re: Appeal of claim CLM-20481, MRI lumbar spine without contrast (CPT 72148)</p>
+            <p>To the appeals reviewer,</p>
+            <p>I am appealing your denial of claim CLM-20481 for an MRI of the lumbar spine without contrast, performed on 14 October 2026 and denied as not medically necessary (MN-01).</p>
+            <p>Your <cite>Lumbar spine MRI coverage policy</cite> covers this imaging when symptoms are progressively severe despite conservative management. I completed 8 weeks of conservative therapy, 12 physical therapy sessions and daily naproxen 500 mg, with no improvement (Exhibit A).</p>
+            <p>The same policy covers imaging for a rapidly progressing neurological deficit or major motor weakness. My examination found left ankle dorsiflexion weakness of 4/5 and reduced L5 sensation, both worse than three weeks earlier (Exhibit B).</p>
+            <p>The MRI met two of your published criteria. Please overturn the denial and pay the claim of $1,240.00.</p>
+            <div class="sig">
+              <p style="margin:0 0 6px">Sincerely,</p>
+              <div class="sig-mark pending" id="sig">Signs when you approve</div>
+              <div class="sig-name">Jordan Ellis, member</div>
+            </div>
+          </article>
+          <div class="approve" data-from="1" data-to="1">
+            <p>Read it through. Nothing is filed until you approve.<small>The agent files this letter with Exhibits A and B in the Bramble Health portal.</small></p>
+            <button class="btn" type="button" id="approveBtn">Approve and file</button>
+          </div>
+        </section>
+
+        <section class="doc" id="receipt" data-from="2" aria-labelledby="h-receipt">
+          <div class="doc-head"><h2 id="h-receipt">Filed with Bramble Health</h2><p>Filed in the portal at 10:03</p></div>
+          <dl class="receipt">
+            <div><dt>Confirmation</dt><dd class="big">APL-582014</dd></div>
+            <div><dt>Filed</dt><dd>28 Nov 2026, 10:03</dd></div>
+            <div><dt>Status</dt><dd id="rStatus">Under review</dd></div>
+            <div><dt>Next follow-up</dt><dd id="rNext">Fri 4 Dec, 09:00</dd></div>
+          </dl>
+          <div class="outcome" data-from="3">
+            <strong>$1,240 covered</strong>
+            <span>Overturned. Claim approved on 11 December.</span>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <p class="tagline">Almost nobody appeals. Most who do, win.</p>
+</div>
+
+<script>
+(() => {
+  const STATUS = [
+    ["Building the case", "The agent is reading Jordan's records. Updated 09:46."],
+    ["Ready for your approval", "Read the letter. Nothing is filed until you approve."],
+    ["Under review", "Filed 28 Nov, 10:03. The agent checks again Fri 4 Dec."],
+    ["Overturned. Claim approved.", "$1,240 covered. Decided 11 Dec 2026."]
+  ];
+
+  // from/to: the states (0-3) in which an entry is on the record
+  const ENTRIES = [
+    { from: 0, day: "Sat 28 Nov", t: "09:41", text: "Agent signed in to Bramble Health portal" },
+    { from: 0, day: "Sat 28 Nov", t: "09:42", text: "Read the denial for claim CLM-20481: MN-01, not medically necessary" },
+    { from: 0, day: "Sat 28 Nov", t: "09:44", text: "Found Bramble's Lumbar spine MRI coverage policy on the public web" },
+    { from: 0, to: 0, day: "Sat 28 Nov", t: "09:46", text: "Matching Jordan's medical records to each criterion", live: true, watch: true },
+    { from: 1, day: "Sat 28 Nov", t: "09:46", text: "Matched records to all 4 criteria: 2 met, 2 not claimed" },
+    { from: 1, day: "Sat 28 Nov", t: "09:49", text: "Drafted the appeal letter, citing Exhibits A and B" },
+    { from: 1, to: 1, day: "Sat 28 Nov", t: "09:49", text: "Waiting for Jordan to approve. Nothing has been filed.", live: true },
+    { from: 2, day: "Sat 28 Nov", t: "10:02", text: "Jordan approved the appeal" },
+    { from: 2, day: "Sat 28 Nov", t: "10:03", text: "Filed the appeal in the portal. Confirmation APL-582014" },
+    { from: 2, day: "Sat 28 Nov", t: "10:03", text: "Scheduled a follow-up for Fri 4 Dec" },
+    { from: 3, day: "Fri 4 Dec", t: "09:00", text: "Checked the portal: still under review. Next check Fri 11 Dec" },
+    { from: 3, day: "Fri 11 Dec", t: "09:00", text: "Bramble Health overturned the denial. Claim approved.", win: true }
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const onRecord = (e, s) => e.from <= s && (e.to === undefined || s <= e.to);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let current = null;
+
+  function renderTimeline(s, prev) {
+    const box = $("timeline");
+    box.textContent = "";
+    let list = null, day = null, newIndex = 0;
+    for (const e of ENTRIES.filter((x) => onRecord(x, s))) {
+      if (e.day !== day) {
+        day = e.day;
+        const h = document.createElement("p");
+        h.className = "day";
+        h.textContent = day;
+        list = document.createElement("ol");
+        list.className = "entries";
+        box.append(h, list);
+      }
+      const li = document.createElement("li");
+      li.className = "entry" + (e.live ? " live" : "") + (e.win ? " win" : "");
+      const wasShown = prev !== null && onRecord(e, prev);
+      if (!wasShown && prev !== null) {
+        li.classList.add("is-new");
+        li.style.setProperty("--d", (newIndex++ * 0.35) + "s");
+      }
+      const time = document.createElement("time");
+      time.textContent = e.t;
+      const p = document.createElement("p");
+      p.textContent = e.text;
+      li.append(time, p);
+      if (e.watch) {
+        const a = document.createElement("a");
+        a.href = "#";
+        a.textContent = "Watch the agent";
+        a.addEventListener("click", (ev) => ev.preventDefault());
+        li.append(a);
+      }
+      list.append(li);
+    }
+  }
+
+  function setState(s) {
+    if (s === current) return;
+    const prev = current;
+    current = s;
+    document.querySelectorAll(".tabs button").forEach((b) =>
+      b.setAttribute("aria-pressed", String(Number(b.dataset.state) === s)));
+    document.querySelectorAll("[data-from]").forEach((el) => {
+      const from = Number(el.dataset.from);
+      const to = el.dataset.to === undefined ? 3 : Number(el.dataset.to);
+      el.hidden = !(from <= s && s <= to);
+    });
+    $("statusLine").textContent = STATUS[s][0];
+    $("statusSub").textContent = STATUS[s][1];
+    $("status").dataset.tone = s === 3 ? "win" : "";
+    const sig = $("sig");
+    sig.classList.toggle("pending", s < 2);
+    sig.textContent = s < 2 ? "Signs when you approve" : "Jordan Ellis";
+    $("rStatus").textContent = s === 3 ? "Approved" : "Under review";
+    $("rNext").textContent = s === 3 ? "None needed" : "Fri 4 Dec, 09:00";
+    renderTimeline(s, prev);
+
+    const stamp = $("stamp");
+    stamp.hidden = s !== 3;
+    stamp.classList.remove("slam");
+    $("sheet").classList.remove("thud");
+    if (s === 3 && !reduced) {
+      void stamp.offsetWidth; // restart animation
+      stamp.classList.add("slam");
+      setTimeout(() => $("sheet").classList.add("thud"), 300);
+    }
+
+    if (prev !== null) {
+      const target = { 0: "sheet", 1: "letter", 2: "receipt", 3: "sheet" }[s];
+      $(target).scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    }
+  }
+
+  document.querySelectorAll(".tabs button").forEach((b) =>
+    b.addEventListener("click", () => setState(Number(b.dataset.state))));
+  $("approveBtn").addEventListener("click", () => setState(2));
+  document.addEventListener("keydown", (e) => {
+    if (e.target.closest("input, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+    const n = "1234".indexOf(e.key);
+    if (n >= 0) setState(n);
+  });
+
+  const initial = "1234".indexOf(location.hash.slice(1));
+  setState(initial >= 0 ? initial : 0);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overturn</title>
+<style>
+:root{
+  --ink:#1b1a2b;
+  --ink-2:#403e55;
+  --ink-3:#57546c;
+  --glass:rgba(255,255,255,.52);
+  --glass-strong:rgba(255,255,255,.72);
+  --glass-line:rgba(255,255,255,.75);
+  --glass-edge:rgba(27,26,43,.08);
+  --met:#0b7a6c;
+  --met-bg:rgba(11,122,108,.12);
+  --act:#2f43d6;
+  --act-2:#5b3fd8;
+  --warn:#a5480a;
+  --r-xl:34px; --r-lg:24px; --r-md:16px; --r-sm:11px;
+  --font:-apple-system,"SF Pro Display","SF Pro Text",system-ui,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{
+  font-family:var(--font);color:var(--ink);background:#e9dff3;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+  font-size:16px;line-height:1.45;letter-spacing:-.005em;
+}
+/* ---------- wallpaper ---------- */
+.wall{position:fixed;inset:-10%;z-index:0;overflow:hidden;
+  background:radial-gradient(120% 90% at 10% 0%,#ffd6c4 0%,transparent 55%),
+             radial-gradient(90% 80% at 100% 10%,#c9c3ff 0%,transparent 60%),
+             radial-gradient(90% 90% at 80% 100%,#a7ecdf 0%,transparent 60%),
+             radial-gradient(80% 80% at 0% 100%,#ffeab0 0%,transparent 55%),
+             #efe6f6;}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.75;will-change:transform}
+.b1{width:46vw;height:46vw;left:4%;top:8%;background:#ff9e88;animation:drift1 38s ease-in-out infinite alternate}
+.b2{width:40vw;height:40vw;right:2%;top:-4%;background:#8f86ff;animation:drift2 44s ease-in-out infinite alternate}
+.b3{width:44vw;height:44vw;right:12%;bottom:-8%;background:#5fd6c2;animation:drift3 50s ease-in-out infinite alternate}
+.b4{width:30vw;height:30vw;left:26%;bottom:4%;background:#ffd36e;opacity:.6;animation:drift1 56s ease-in-out infinite alternate-reverse}
+@keyframes drift1{to{transform:translate(8vw,6vh) scale(1.12)}}
+@keyframes drift2{to{transform:translate(-10vw,10vh) scale(.92)}}
+@keyframes drift3{to{transform:translate(-6vw,-8vh) scale(1.08)}}
+
+/* ---------- glass ---------- */
+.glass{
+  position:relative;background:var(--glass);
+  -webkit-backdrop-filter:blur(34px) saturate(185%);backdrop-filter:blur(34px) saturate(185%);
+  border:1px solid var(--glass-line);border-radius:var(--r-xl);
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 -1px 0 rgba(27,26,43,.04) inset,
+             0 30px 60px -28px rgba(60,40,110,.32),0 8px 18px -10px rgba(60,40,110,.18);
+}
+.glass::before{ /* specular highlight */
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(155deg,rgba(255,255,255,.75) 0%,rgba(255,255,255,0) 32%,rgba(255,255,255,0) 70%,rgba(255,255,255,.28) 100%);
+  mix-blend-mode:soft-light;
+}
+.glass > *{position:relative}
+
+/* ---------- shell ---------- */
+.app{position:relative;z-index:1;max-width:1840px;margin:0 auto;padding:28px 40px 48px;
+  display:grid;grid-template-columns:360px 1fr;grid-template-rows:auto 1fr;gap:28px;min-height:100vh}
+.top{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:20px;
+  padding:12px 14px 12px 22px;border-radius:999px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:650;font-size:20px;letter-spacing:-.02em}
+.mark{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(145deg,#6a5cff,#2f43d6 60%,#0b7a6c);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 6px 14px -6px rgba(47,67,214,.7)}
+.brand small{font-weight:500;font-size:14px;color:var(--ink-3);letter-spacing:0}
+.tagline{color:var(--ink-2);font-size:15px}
+
+.seg{display:flex;gap:2px;padding:4px;border-radius:999px;background:rgba(27,26,43,.06);
+  box-shadow:0 1px 2px rgba(27,26,43,.08) inset}
+.seg button{all:unset;cursor:pointer;padding:9px 18px;border-radius:999px;font-size:14px;font-weight:550;color:var(--ink-2);
+  transition:background .35s var(--ease),color .35s var(--ease),box-shadow .35s var(--ease);text-align:center}
+.seg button[aria-pressed="true"]{background:var(--glass-strong);color:var(--ink);
+  box-shadow:0 1px 0 #fff inset,0 4px 12px -4px rgba(60,40,110,.3)}
+.seg button:focus-visible,.btn:focus-visible,a:focus-visible{outline:3px solid var(--act);outline-offset:3px}
+
+/* ---------- sidebar ---------- */
+.side{padding:26px 22px;display:flex;flex-direction:column;gap:26px;align-self:start;position:sticky;top:28px}
+.side h2{font-size:15px;font-weight:600;color:var(--ink-2);letter-spacing:0}
+.claim{background:rgba(255,255,255,.5);border-radius:var(--r-lg);padding:18px;border:1px solid rgba(255,255,255,.8)}
+.claim .id{font-family:var(--mono);font-size:13px;color:var(--ink-3)}
+.claim .svc{font-size:19px;font-weight:620;letter-spacing:-.015em;margin:4px 0 12px;line-height:1.25}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+.kv dt{color:var(--ink-3)} .kv dd{text-align:right;font-weight:520;font-variant-numeric:tabular-nums}
+
+.progress{height:6px;border-radius:9px;background:rgba(27,26,43,.08);overflow:hidden;margin-top:10px}
+.progress i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--act-2),var(--act),var(--met));
+  transition:width 1.1s var(--ease)}
+.prog-label{display:flex;justify-content:space-between;font-size:14px;color:var(--ink-2)}
+
+.steps{list-style:none;display:flex;flex-direction:column;gap:4px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:30px 1fr;gap:12px;align-items:start;padding:10px 10px;border-radius:var(--r-md);
+  transition:background .4s var(--ease)}
+.steps .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:650;
+  background:rgba(27,26,43,.06);color:var(--ink-3);transition:all .4s var(--ease)}
+.steps .t{font-size:15px;font-weight:560;line-height:1.3}
+.steps .s{font-size:13px;color:var(--ink-3);margin-top:2px}
+.steps li[data-st="done"] .dot{background:var(--met);color:#fff}
+.steps li[data-st="run"]{background:rgba(255,255,255,.6);box-shadow:0 1px 0 #fff inset}
+.steps li[data-st="run"] .dot{background:var(--act);color:#fff;box-shadow:0 0 0 0 rgba(47,67,214,.45);animation:ping 2s ease-out infinite}
+.steps li[data-st="wait"] .dot{background:#fff;color:var(--act);box-shadow:0 0 0 2px var(--act) inset}
+.steps li[data-st="todo"] .t{color:var(--ink-3)}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(47,67,214,.45)}80%,100%{box-shadow:0 0 0 10px rgba(47,67,214,0)}}
+
+/* ---------- main ---------- */
+main{min-width:0}
+.view{display:none;gap:28px}
+[data-state="investigating"] .v-inv,
+[data-state="review"] .v-rev,
+[data-state="filed"] .v-filed,
+[data-state="overturned"] .v-over{display:grid;animation:rise .6s var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(10px) scale(.995)}to{opacity:1;transform:none}}
+
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:44px;line-height:1.08;letter-spacing:-.03em;font-weight:680}
+.lede{color:var(--ink-2);font-size:18px;max-width:60ch;margin-top:8px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font-size:14px;font-weight:580;
+  background:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.9);white-space:nowrap}
+.pill .live{width:8px;height:8px;border-radius:50%;background:#e2364b;animation:blink 1.4s ease-in-out infinite}
+.pill.ok{color:var(--met)} .pill.ok .live{background:var(--met);animation:none}
+@keyframes blink{50%{opacity:.25}}
+
+/* investigating */
+.v-inv{grid-template-columns:minmax(0,1fr) 400px;align-items:start}
+.v-inv .hd{grid-column:1/-1}
+.live-card{padding:14px}
+.win{border-radius:24px;overflow:hidden;background:#fbfbfd;box-shadow:0 0 0 1px rgba(27,26,43,.08),0 20px 40px -24px rgba(27,26,43,.4)}
+.chrome{display:flex;align-items:center;gap:14px;padding:12px 16px;background:linear-gradient(#f4f3f8,#ecebf2);border-bottom:1px solid rgba(27,26,43,.08)}
+.lights{display:flex;gap:7px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.url{flex:1;max-width:520px;margin:0 auto;text-align:center;font-size:13px;color:var(--ink-2);background:#fff;border-radius:9px;padding:6px 12px;box-shadow:0 0 0 1px rgba(27,26,43,.07)}
+.portal{position:relative;aspect-ratio:16/9.4;font-size:13px;color:#2a2b33;display:grid;grid-template-rows:52px 1fr}
+.p-nav{display:flex;align-items:center;gap:26px;padding:0 26px;background:#24543f;color:#e9f3ee}
+.p-nav b{font-size:16px;letter-spacing:-.01em;margin-right:auto}
+.p-nav span{opacity:.85}
+.p-body{display:grid;grid-template-columns:200px 1fr;min-height:0}
+.p-menu{background:#f1f4f2;padding:18px 14px;display:flex;flex-direction:column;gap:4px}
+.p-menu div{padding:8px 10px;border-radius:7px;color:#4b5650}
+.p-menu .on{background:#dbe7e0;color:#173a2b;font-weight:600}
+.p-main{padding:22px 26px;overflow:hidden}
+.p-main h3{font-size:17px;margin-bottom:12px;color:#173a2b}
+.p-row{display:grid;grid-template-columns:1.1fr 2fr 1fr .9fr;gap:10px;padding:11px 12px;border-bottom:1px solid #e6e9e7;align-items:center}
+.p-row.h{font-weight:600;color:#6a756f;font-size:12px;border-bottom:1px solid #d5dbd7}
+.p-row.hit{background:#fff5f2;animation:hl 7s ease-in-out infinite}
+.den{color:#b4371f;font-weight:600}
+.p-detail{margin-top:16px;padding:14px 16px;border-radius:10px;background:#fff;box-shadow:0 0 0 1px #e1e5e2;display:grid;grid-template-columns:repeat(3,1fr);gap:10px 20px;animation:show 7s ease-in-out infinite}
+.p-detail small{display:block;color:#6a756f;font-size:11px}
+@keyframes hl{0%,30%{background:transparent}38%,100%{background:#fff1ec}}
+@keyframes show{0%,44%{opacity:0;transform:translateY(6px)}52%,100%{opacity:1;transform:none}}
+.cursor{position:absolute;left:0;top:0;width:26px;height:26px;pointer-events:none;z-index:3;
+  filter:drop-shadow(0 3px 4px rgba(0,0,0,.3));animation:cur 7s var(--ease) infinite}
+.cursor::after{content:"";position:absolute;left:-10px;top:-10px;width:26px;height:26px;border-radius:50%;border:2px solid var(--act);opacity:0;animation:clk 7s linear infinite}
+@keyframes cur{
+  0%{transform:translate(72%,30%) translate(60px,120px)}
+  14%,20%{transform:translate(40px,148px)}
+  32%,40%{transform:translate(420px,236px)}
+  60%,70%{transform:translate(560px,330px)}
+  100%{transform:translate(60px,120px)}}
+@keyframes clk{0%,17%{opacity:0;transform:scale(.4)}19%{opacity:1}24%{opacity:0;transform:scale(1.6)}
+  25%,36%{opacity:0;transform:scale(.4)}38%{opacity:1}43%{opacity:0;transform:scale(1.6)}100%{opacity:0}}
+.agent-note{position:absolute;right:18px;bottom:18px;z-index:4;max-width:330px;padding:12px 16px;border-radius:16px;font-size:14px;line-height:1.35;
+  background:rgba(27,26,43,.78);color:#fff;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 24px -10px rgba(0,0,0,.5)}
+.agent-note b{display:block;font-size:12px;color:#b9c3ff;font-weight:600;margin-bottom:2px}
+
+.feed{padding:24px;display:flex;flex-direction:column;gap:18px}
+.feed h2,.panel h2{font-size:19px;font-weight:640;letter-spacing:-.015em}
+.log{list-style:none;display:flex;flex-direction:column;gap:12px}
+.log li{display:grid;grid-template-columns:52px 1fr;gap:10px;font-size:14.5px;line-height:1.4}
+.log time{font-family:var(--mono);font-size:12.5px;color:var(--ink-3);padding-top:2px}
+.log li.now{color:var(--act);font-weight:560}
+.found{background:rgba(255,255,255,.55);border-radius:var(--r-md);padding:14px 16px;border:1px solid rgba(255,255,255,.85);font-size:14.5px}
+.found a{color:var(--act);font-weight:560;text-decoration:none;word-break:break-all}
+.found .src{font-weight:600;margin-bottom:4px}
+
+/* review */
+.v-rev{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
+.v-rev .hd{grid-column:1/-1}
+.panel{padding:26px}
+.panel .sub{color:var(--ink-3);font-size:14px;margin-top:4px}
+.ev{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) 110px;gap:18px;align-items:start;
+  padding:16px 18px;border-radius:var(--r-lg);background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.85)}
+.row .crit{font-weight:580;font-size:15px;line-height:1.35}
+.row .rec{font-size:15px;color:var(--ink-2);line-height:1.4}
+.row .rec small{display:block;font-size:12.5px;color:var(--ink-3);margin-bottom:3px}
+.row.muted{background:rgba(255,255,255,.28)} .row.muted .crit{color:var(--ink-3);font-weight:500}
+.tag{justify-self:end;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:620;white-space:nowrap}
+.tag.met{background:var(--met-bg);color:var(--met)}
+.tag.nc{background:rgba(27,26,43,.06);color:var(--ink-3)}
+
+.letter{margin-top:18px;background:#fffdfb;border-radius:var(--r-md);padding:24px 26px;font-size:15px;line-height:1.6;color:#26242f;
+  box-shadow:0 0 0 1px rgba(27,26,43,.06),0 14px 30px -20px rgba(27,26,43,.35);max-height:470px;overflow:auto}
+.letter p+p{margin-top:12px}
+.letter .meta{font-size:13px;color:var(--ink-3);line-height:1.5}
+.letter mark{background:rgba(11,122,108,.13);color:inherit;padding:0 3px;border-radius:4px}
+.approve{display:flex;flex-direction:column;gap:12px;margin-top:20px}
+.btn{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;
+  padding:19px 28px;border-radius:999px;font-size:18px;font-weight:620;color:#fff;letter-spacing:-.01em;
+  background:linear-gradient(180deg,#4a5cf0,#2f43d6);
+  box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -2px 0 rgba(0,0,0,.12) inset,0 16px 30px -12px rgba(47,67,214,.7);
+  transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.btn:hover{transform:translateY(-1px)} .btn:active{transform:translateY(1px) scale(.99)}
+.btn.ghost{background:rgba(255,255,255,.6);color:var(--ink);font-size:15px;padding:12px 20px;box-shadow:0 1px 0 #fff inset,0 0 0 1px rgba(27,26,43,.08)}
+.fine{font-size:13.5px;color:var(--ink-2);text-align:center}
+
+/* filed */
+.v-filed{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+.v-filed .hd{grid-column:1/-1}
+.conf{padding:34px;display:flex;flex-direction:column;gap:22px}
+.conf .num{font-family:var(--mono);font-size:40px;letter-spacing:.02em;font-weight:600}
+.conf .lab{font-size:14px;color:var(--ink-3)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cell{background:rgba(255,255,255,.55);border-radius:var(--r-md);padding:14px 16px;border:1px solid rgba(255,255,255,.85)}
+.cell .lab{font-size:13px} .cell .val{font-size:17px;font-weight:600;margin-top:2px}
+.tl{list-style:none;display:flex;flex-direction:column;margin-top:18px}
+.tl li{display:grid;grid-template-columns:22px 1fr auto;gap:14px;padding:0 0 22px;position:relative}
+.tl li::before{content:"";position:absolute;left:10px;top:20px;bottom:0;width:2px;background:rgba(27,26,43,.1)}
+.tl li:last-child::before{display:none}
+.tl .k{width:22px;height:22px;border-radius:50%;background:var(--met);box-shadow:0 0 0 4px rgba(11,122,108,.15)}
+.tl .k.next{background:#fff;box-shadow:0 0 0 2px var(--act) inset}
+.tl .k.later{background:rgba(27,26,43,.12);box-shadow:none}
+.tl .w{font-weight:580;font-size:15px}.tl .d{font-size:14px;color:var(--ink-3);margin-top:2px}
+.tl time{font-size:13px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* overturned */
+.v-over{grid-template-columns:1fr}
+.result{padding:64px 64px 56px;overflow:hidden;text-align:center;border-radius:44px}
+.halo{position:absolute;inset:-30% -10% auto;height:120%;pointer-events:none;
+  background:radial-gradient(50% 50% at 50% 40%,rgba(95,214,194,.55),transparent 70%);animation:breathe 6s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.6;transform:scale(1.05)}}
+.seal{width:120px;height:120px;margin:0 auto 26px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(150deg,#2bb39f,#0b7a6c);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 24px 50px -16px rgba(11,122,108,.7)}
+.seal svg{width:58px;height:58px}
+.seal path{stroke-dasharray:60;stroke-dashoffset:60;animation:draw .9s .25s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.result h1{font-size:76px;letter-spacing:-.045em;line-height:1}
+.result .amt{font-size:28px;font-weight:560;color:var(--met);margin-top:16px;letter-spacing:-.02em}
+.result .lede{margin:18px auto 0;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:40px auto 0;max-width:1100px;text-align:left}
+.closing{margin-top:34px;font-size:20px;color:var(--ink-2);font-weight:520;letter-spacing:-.01em}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.confetti i{position:absolute;top:-20px;width:9px;height:14px;border-radius:3px;opacity:.85;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(900px) rotate(540deg);opacity:0}}
+
+/* ---------- responsive ---------- */
+@media (max-width:1280px){
+  .app{grid-template-columns:300px 1fr;padding:20px 24px 40px;gap:20px}
+  .v-inv{grid-template-columns:1fr}
+  .v-rev,.v-filed{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}
+}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr;padding:12px 16px 32px;gap:16px}
+  .top{flex-wrap:wrap;border-radius:26px;padding:14px}
+  .tagline{display:none}
+  .seg{width:100%}.seg button{flex:1;padding:9px 4px;font-size:12.5px}
+  .side{position:static;padding:20px 16px;order:2}
+  .steps .s{display:none}
+  h1{font-size:32px}.lede{font-size:16px}
+  .panel,.feed,.conf{padding:18px}
+  .live-card{padding:8px}
+  .portal{aspect-ratio:auto;height:400px;font-size:11px}
+  .p-body{grid-template-columns:1fr}.p-menu{display:none}
+  .p-main{padding:14px}
+  .p-row{grid-template-columns:1fr 1.4fr .8fr;gap:6px}.p-row > :nth-child(4){display:none}
+  .p-detail{grid-template-columns:1fr 1fr}
+  .p-nav{gap:14px;padding:0 14px}.p-nav span{display:none}
+  .agent-note{left:10px;right:10px;bottom:10px;max-width:none;font-size:13px}
+  .cursor{display:none}
+  .row{grid-template-columns:1fr;gap:8px}.tag{justify-self:start}
+  .conf .num{font-size:28px}
+  .grid2{grid-template-columns:1fr}
+  .result{padding:40px 18px 32px;border-radius:30px}
+  .result h1{font-size:44px}.result .amt{font-size:21px}
+  .stats{grid-template-columns:1fr}
+  .closing{font-size:17px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .p-detail{opacity:1}.seal path{stroke-dashoffset:0}
+  .cursor{transform:translate(420px,236px)}
+}
+</style>
+</head>
+<body data-state="investigating">
+<div class="wall" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
+
+<div class="app">
+  <header class="top glass">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a8 8 0 0 0 15 2"/><path d="M20 10A8 8 0 0 0 5 8"/><path d="M19 4v4h-4"/><path d="M5 20v-4h4"/></svg></span>
+      Overturn <small>for Jordan Ellis</small>
+    </div>
+    <div class="tagline">Almost nobody appeals. Most who do, win.</div>
+    <div class="seg" role="group" aria-label="Demo state">
+      <button data-go="investigating" aria-pressed="true">Investigating</button>
+      <button data-go="review" aria-pressed="false">Review</button>
+      <button data-go="filed" aria-pressed="false">Filed</button>
+      <button data-go="overturned" aria-pressed="false">Overturned</button>
+    </div>
+  </header>
+
+  <aside class="side glass" aria-label="Appeal progress">
+    <div class="claim">
+      <div class="id">Claim CLM-20481</div>
+      <div class="svc">MRI lumbar spine without contrast</div>
+      <dl class="kv">
+        <dt>Plan</dt><dd>Bramble Silver PPO</dd>
+        <dt>CPT</dt><dd>72148</dd>
+        <dt>Date of service</dt><dd>2026-10-14</dd>
+        <dt>Billed</dt><dd>$1,240.00</dd>
+        <dt>Denial</dt><dd id="denialCell" style="color:var(--warn)">MN-01</dd>
+      </dl>
+    </div>
+    <div>
+      <div class="prog-label"><h2>Agent steps</h2><span id="progTxt">1 of 6</span></div>
+      <div class="progress" role="progressbar" aria-label="Appeal progress" aria-valuemin="0" aria-valuemax="6" id="progBar"><i></i></div>
+    </div>
+    <ol class="steps" id="steps">
+      <li><span class="dot">1</span><div><div class="t">Read the denial</div><div class="s">Bramble member portal</div></div></li>
+      <li><span class="dot">2</span><div><div class="t">Find coverage criteria</div><div class="s">Insurer's published policy</div></div></li>
+      <li><span class="dot">3</span><div><div class="t">Match records, draft letter</div><div class="s">Your medical records</div></div></li>
+      <li><span class="dot">4</span><div><div class="t">You review and approve</div><div class="s">Nothing is filed before this</div></div></li>
+      <li><span class="dot">5</span><div><div class="t">File the appeal</div><div class="s">Submitted in the portal</div></div></li>
+      <li><span class="dot">6</span><div><div class="t">Follow up to a decision</div><div class="s">Checks status until resolved</div></div></li>
+    </ol>
+  </aside>
+
+  <main>
+    <!-- INVESTIGATING -->
+    <section class="view v-inv" aria-labelledby="h-inv">
+      <div class="hd">
+        <div>
+          <h1 id="h-inv">Reading your denial</h1>
+          <p class="lede">The agent is signed in to your insurer's portal and is looking up why claim CLM-20481 was denied.</p>
+        </div>
+        <span class="pill"><span class="live"></span>Agent is working</span>
+      </div>
+
+      <div class="live-card glass">
+        <div class="win">
+          <div class="chrome"><div class="lights"><i></i><i></i><i></i></div><div class="url">member.bramblehealth.example/claims</div></div>
+          <div class="portal" aria-label="Agent's live browser view of Bramble Health Member Portal">
+            <div class="p-nav"><b>Bramble Health Member Portal</b><span>Coverage</span><span>Claims</span><span>Messages</span><span>Jordan Ellis</span></div>
+            <div class="p-body">
+              <div class="p-menu"><div>Overview</div><div class="on">Claims</div><div>Explanation of benefits</div><div>Appeals</div><div>Documents</div></div>
+              <div class="p-main">
+                <h3>Recent claims</h3>
+                <div class="p-row h"><span>Claim</span><span>Service</span><span>Status</span><span>Billed</span></div>
+                <div class="p-row"><span>CLM-20377</span><span>Office visit, primary care</span><span>Paid</span><span>$180.00</span></div>
+                <div class="p-row hit"><span>CLM-20481</span><span>MRI lumbar spine w/o contrast</span><span class="den">Denied</span><span>$1,240.00</span></div>
+                <div class="p-row"><span>CLM-20502</span><span>Physical therapy, 1 unit</span><span>Paid</span><span>$95.00</span></div>
+                <div class="p-detail">
+                  <div><small>Reason code</small>MN-01</div>
+                  <div><small>Reason</small>Not medically necessary</div>
+                  <div><small>Appeal window</small>180 days</div>
+                  <div><small>CPT</small>72148</div>
+                  <div><small>Date of service</small>2026-10-14</div>
+                  <div><small>Member</small>Jordan Ellis</div>
+                </div>
+              </div>
+            </div>
+            <svg class="cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l16 9-7 1.6L9.6 20z" fill="#1b1a2b" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            <div class="agent-note" aria-live="polite"><b>Agent</b><span id="noteTxt">Opening claim CLM-20481 to read the denial reason.</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="feed glass">
+        <h2>What the agent has done</h2>
+        <ol class="log">
+          <li><time>0:04</time><span>Signed in to the Bramble Health member portal</span></li>
+          <li><time>0:11</time><span>Found claim CLM-20481, status Denied</span></li>
+          <li><time>0:16</time><span>Reason MN-01, "Not medically necessary". Appeal window is 180 days.</span></li>
+          <li class="now"><time>0:22</time><span>Searching the public web for Bramble's coverage criteria</span></li>
+        </ol>
+        <div class="found">
+          <div class="src">Lumbar spine MRI coverage policy</div>
+          <a href="https://example.org/policy">https://example.org/policy</a>
+          <div style="color:var(--ink-3);margin-top:6px;font-size:13.5px">4 criteria found. Matching them to your records next.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REVIEW -->
+    <section class="view v-rev" aria-labelledby="h-rev">
+      <div class="hd">
+        <div>
+          <h1 id="h-rev">Your appeal is ready to review</h1>
+          <p class="lede">Your records meet 2 of Bramble's published criteria. Read the letter, then approve it. Nothing is sent until you do.</p>
+        </div>
+        <span class="pill"><span class="live" style="background:var(--act);animation:none"></span>Waiting for you</span>
+      </div>
+
+      <div class="panel glass">
+        <h2>Evidence against each criterion</h2>
+        <p class="sub">From <a href="https://example.org/policy" style="color:var(--act)">Lumbar spine MRI coverage policy</a></p>
+        <div class="ev">
+          <div class="row">
+            <div class="crit">Progressively severe symptoms despite conservative management</div>
+            <div class="rec"><small>Your records</small>8 weeks of conservative therapy: 12 PT sessions + daily naproxen 500 mg, no improvement</div>
+            <span class="tag met">✓ Met</span>
+          </div>
+          <div class="row">
+            <div class="crit">Rapidly progressing neurological deficit, or major motor weakness</div>
+            <div class="rec"><small>Your records</small>Left ankle dorsiflexion weakness 4/5, reduced L5 sensation, worse than 3 weeks earlier</div>
+            <span class="tag met">✓ Met</span>
+          </div>
+          <div class="row muted">
+            <div class="crit">Suspected spinal fracture secondary to trauma</div>
+            <div class="rec">Not part of this appeal</div>
+            <span class="tag nc">Not claimed</span>
+          </div>
+          <div class="row muted">
+            <div class="crit">Spondylolisthesis not responding to 4 weeks of conservative therapy</div>
+            <div class="rec">Not part of this appeal</div>
+            <span class="tag nc">Not claimed</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel glass">
+        <h2>Appeal letter</h2>
+        <p class="sub">Drafted from your records. Excerpt.</p>
+        <article class="letter">
+          <p class="meta">To: Bramble Health Appeals<br>Re: Claim CLM-20481, member Jordan Ellis, Bramble Silver PPO<br>Service: MRI lumbar spine without contrast (CPT 72148), 2026-10-14</p>
+          <p>To the Bramble Health Appeals team,</p>
+          <p>I am appealing the denial of the claim above under reason MN-01, "Not medically necessary". Bramble's Lumbar spine MRI coverage policy lists the criteria for this service, and my records meet two of them.</p>
+          <p>First, <mark>progressively severe symptoms despite conservative management</mark>: I completed 8 weeks of conservative therapy, including 12 physical therapy sessions and daily naproxen 500 mg, with no improvement.</p>
+          <p>Second, <mark>a progressing neurological deficit with motor weakness</mark>: my exam shows left ankle dorsiflexion weakness of 4/5 and reduced L5 sensation, both worse than three weeks earlier.</p>
+          <p>Because the MRI met your published criteria, I ask that you reverse the denial and process the billed amount of $1,240.00.</p>
+          <p>Sincerely,<br>Jordan Ellis</p>
+        </article>
+        <div class="approve">
+          <button class="btn" data-go="filed">Approve and file</button>
+          <p class="fine">The agent will submit this letter and your records in the Bramble portal.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FILED -->
+    <section class="view v-filed" aria-labelledby="h-filed">
+      <div class="hd">
+        <div>
+          <h1 id="h-filed">Appeal filed</h1>
+          <p class="lede">Bramble Health received your appeal. The agent will check the portal and tell you as soon as there is a decision.</p>
+        </div>
+        <span class="pill ok"><span class="live"></span>Under review</span>
+      </div>
+
+      <div class="conf glass">
+        <div>
+          <div class="lab">Confirmation number</div>
+          <div class="num">APL-582014</div>
+        </div>
+        <div class="grid2">
+          <div class="cell"><div class="lab">Status</div><div class="val">Under review</div></div>
+          <div class="cell"><div class="lab">Claim</div><div class="val">CLM-20481</div></div>
+          <div class="cell"><div class="lab">Amount in dispute</div><div class="val">$1,240.00</div></div>
+          <div class="cell"><div class="lab">Criteria cited</div><div class="val">2 of 4 met</div></div>
+        </div>
+        <button class="btn ghost" type="button">View filed letter</button>
+      </div>
+
+      <div class="panel glass">
+        <h2>Follow-up</h2>
+        <p class="sub">The agent checks the portal on this schedule.</p>
+        <ol class="tl">
+          <li><span class="k"></span><div><div class="w">Appeal submitted</div><div class="d">Letter and records uploaded in the portal</div></div><time>Today</time></li>
+          <li><span class="k"></span><div><div class="w">Receipt confirmed</div><div class="d">Bramble assigned APL-582014</div></div><time>Today</time></li>
+          <li><span class="k next"></span><div><div class="w">Next status check</div><div class="d">Follow-up scheduled</div></div><time>In 3 days</time></li>
+          <li><span class="k later"></span><div><div class="w">Decision expected</div><div class="d">You'll get a message the moment it posts</div></div><time>Within 30 days</time></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- OVERTURNED -->
+    <section class="view v-over" aria-labelledby="h-over">
+      <div class="result glass">
+        <div class="halo" aria-hidden="true"></div>
+        <div class="confetti" id="confetti" aria-hidden="true"></div>
+        <div class="seal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <h1 id="h-over">Overturned - claim approved</h1>
+        <div class="amt">$1,240 covered</div>
+        <p class="lede">Bramble Health reversed the MN-01 denial on appeal APL-582014. Your MRI is covered, and you owe nothing more for it.</p>
+        <div class="stats">
+          <div class="cell"><div class="lab">Claim</div><div class="val">CLM-20481</div></div>
+          <div class="cell"><div class="lab">Appeal</div><div class="val">APL-582014</div></div>
+          <div class="cell"><div class="lab">Criteria met</div><div class="val">2 of 4</div></div>
+          <div class="cell"><div class="lab">Your time spent</div><div class="val">One approval</div></div>
+        </div>
+        <p class="closing">Almost nobody appeals. Most who do, win.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+  // per state: step statuses (done/run/wait/todo) and completed count
+  var S = {
+    investigating:{st:["done","run","todo","todo","todo","todo"],n:1},
+    review:{st:["done","done","done","wait","todo","todo"],n:3},
+    filed:{st:["done","done","done","done","done","run"],n:5},
+    overturned:{st:["done","done","done","done","done","done"],n:6}
+  };
+  var notes = ["Opening claim CLM-20481 to read the denial reason.","Denial reason MN-01: Not medically necessary.","Appeal window is 180 days. Searching for Bramble's coverage criteria."];
+  var steps = document.querySelectorAll("#steps li");
+  var bar = document.getElementById("progBar"), txt = document.getElementById("progTxt");
+  var denial = document.getElementById("denialCell");
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function go(name){
+    var s = S[name]; if(!s) return;
+    document.body.dataset.state = name;
+    document.querySelectorAll(".seg button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.go===name); });
+    steps.forEach(function(li,i){ li.dataset.st = s.st[i]; if(s.st[i]==="run"||s.st[i]==="wait") li.setAttribute("aria-current","step"); else li.removeAttribute("aria-current"); });
+    bar.firstElementChild.style.width = (s.n/6*100)+"%";
+    bar.setAttribute("aria-valuenow", s.n);
+    txt.textContent = s.n===6 ? "Complete" : s.n+" of 6";
+    denial.textContent = name==="overturned" ? "Reversed" : "MN-01";
+    denial.style.color = name==="overturned" ? "var(--met)" : "var(--warn)";
+    if(name==="overturned" && !reduce) confetti();
+    window.scrollTo({top:0,behavior:reduce?"auto":"smooth"});
+  }
+
+  function confetti(){
+    var box = document.getElementById("confetti"); box.innerHTML = "";
+    var c = ["#5fd6c2","#8f86ff","#ff9e88","#ffd36e","#2f43d6","#0b7a6c"];
+    for(var i=0;i<70;i++){ // seeded by index so layout is stable on replay
+      var e = document.createElement("i");
+      e.style.left = ((i*37)%100)+"%";
+      e.style.background = c[i%c.length];
+      e.style.animationDuration = (2.6+((i*13)%20)/10)+"s";
+      e.style.animationDelay = (((i*7)%15)/10)+"s";
+      box.appendChild(e);
+    }
+  }
+
+  document.addEventListener("click", function(e){
+    var b = e.target.closest("[data-go]"); if(b) go(b.dataset.go);
+  });
+
+  // agent narration in the live card, in step with the 7s cursor loop
+  var n = 0, el = document.getElementById("noteTxt");
+  if(!reduce) setInterval(function(){ n=(n+1)%notes.length; el.textContent = notes[n]; }, 7000/3);
+
+  go("investigating");
+})();
+</script>
+</body>
+</html>

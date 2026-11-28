@@ -20,7 +20,7 @@ RECORD: list[tuple[tuple[str, ...], str]] = [
 
 # Criteria naming a condition the customer does not have are never claimed, even if they mention therapy.
 EXCLUDE = ("spondylolisthesis", "fracture", "trauma", "infect", "tumor", "cancer", "malignan", "cauda", "myelitis",
-           "hospital", "surgery", "postoperative", "pregnan", "=")
+           "hospital", "surgery", "postoperative", "pregnan")
 
 # shortcut: keyword matching, not a model; upgrade to an LLM judge if criteria wording varies beyond the demo case.
 
@@ -39,9 +39,10 @@ def match_evidence(criteria: CoverageCriteria) -> list[Evidence]:
     rows = []
     for c in criteria.criteria:
         text = c.text.lower()
-        excluded = any(x in text for x in EXCLUDE)
-        found = None if excluded else next((ev for keys, ev in RECORD if any(k in text for k in keys)), None)
-        rows.append(Evidence(c.text, found))
+        is_definition = text.split("=")[0].strip() in ("conservative therapy", "conservative management")
+        excluded = is_definition or any(x in text for x in EXCLUDE)
+        found = [ev for keys, ev in RECORD if any(k in text for k in keys)]
+        rows.append(Evidence(c.text, None if excluded or not found else " ".join(found)))
     return rows
 
 
@@ -54,7 +55,7 @@ Member: {facts.member_name}, Member ID BRM-448210, {facts.plan}
 Service: {facts.service} (CPT {facts.cpt_code}), date of service {facts.date_of_service}
 
 I am requesting an internal appeal of the denial of this claim (reason code {facts.reason_code}, "not medically
-necessary"). The denial states that the claim did not document {facts.criteria_cited}
+necessary"). The denial states that the claim did not document: {facts.criteria_cited.rstrip(". ")}.
 
 My medical records document that the published coverage criteria for this service are met. Source:
 {criteria.source_title} ({criteria.source_url}).
