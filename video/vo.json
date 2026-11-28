@@ -1,7 +1,6 @@
 {
-  "voice_id": "TX3LPaxmHKxFdv7VOQHJ",
+  "voice_id": "oHX7UY6HmBToKNaD3IM1",
   "preferred_voice_id": "oHX7UY6HmBToKNaD3IM1",
-  "voice_note": "Liam (premade) until the account plan allows the cloned voice oHX7UY6HmBToKNaD3IM1; then swap voice_id and rerun.",
   "bpm": 120,
   "note": "Each line starts on its bar's downbeat (bar n starts at (n-1)*2 s). Keep each line shorter than its slot.",
   "lines": [
