@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from agent.steps import CoverageCriteria, DenialFacts
+from agent.steps import AppealRules, CoverageCriteria, DenialFacts
 
 # Synthetic medical record for the demo customer. Each entry: (keywords it answers, evidence sentence).
 RECORD: list[tuple[tuple[str, ...], str]] = [
@@ -66,8 +66,15 @@ def match_evidence(criteria: CoverageCriteria) -> list[Evidence]:
     return rows
 
 
-def draft_letter(facts: DenialFacts, criteria: CoverageCriteria, evidence: list[Evidence]) -> str:
+def draft_letter(
+    facts: DenialFacts, criteria: CoverageCriteria, evidence: list[Evidence], rules: AppealRules | None = None
+) -> str:
     met = [e for e in evidence if e.met]
+    rules_line = (
+        f"This appeal is filed within the {rules.deadline_days} days allowed by the insurer's published appeal "
+        f"process ({rules.source_url}). If the denial is upheld, I request an external review.\n\n"
+        if rules else ""
+    )
     points = "\n".join(f"- Criterion: {e.criterion}\n  Evidence: {e.evidence}" for e in met)
     return f"""To: Aetna Appeals (simulated scenario)
 Re: Request for internal appeal, claim {facts.claim_id}
@@ -83,7 +90,7 @@ My medical records document that the published coverage criteria for this servic
 
 {points}
 
-Because these criteria are met, the MRI was medically necessary. I ask that you reverse the denial and process the claim for payment. Please confirm receipt of this appeal in writing.
+{rules_line}Because these criteria are met, the MRI was medically necessary. I ask that you reverse the denial and process the claim for payment. Please confirm receipt of this appeal in writing.
 
 Sincerely,
 {facts.member_name}"""

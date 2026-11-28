@@ -42,6 +42,14 @@ class CoverageCriteria(BaseModel):
     criteria: list[Criterion]
 
 
+class AppealRules(BaseModel):
+    source_title: str = Field(description="The page's own title")
+    source_url: str
+    how_to_submit: str = Field(description="How members submit an appeal (online, mail, fax), in one or two sentences")
+    deadline_days: int = Field(description="Days a member has to file an appeal after the denial")
+    external_review: str = Field(description="One sentence on the right to an independent external review")
+
+
 class AppealConfirmation(BaseModel):
     confirmation_number: str
     status: str
@@ -137,6 +145,19 @@ def find_criteria(facts: DenialFacts, on_start: OnStart | None = None) -> Covera
     if not policy_source_ok(criteria.source_url):
         raise ValueError(f"Criteria came from {criteria.source_url!r}, not the insurer's own site; refusing to cite it.")
     return criteria
+
+
+def find_appeal_rules(facts: DenialFacts, on_start: OnStart | None = None) -> AppealRules:
+    task = (
+        "Find the insurer Aetna's official public web page that explains how a member appeals a denied medical "
+        "claim (on aetna.com). Open it and report how to submit an appeal, how many days the member has to file, "
+        "and the right to an external review, with the page title and its exact URL. "
+        "Read only: do not sign in or submit anything."
+    )
+    rules = run_step(task, AppealRules, on_start, max_steps=40)
+    if not policy_source_ok(rules.source_url):
+        raise ValueError(f"Appeal rules came from {rules.source_url!r}, not the insurer's own site; refusing to cite it.")
+    return rules
 
 
 def file_appeal(

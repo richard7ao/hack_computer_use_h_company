@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 import urllib.parse
 import urllib.request
@@ -21,6 +22,7 @@ from agent.letter import draft_letter, match_evidence
 STEP_NAMES = {
     "read": "Read the denial in the insurer portal",
     "criteria": "Find the insurer's published coverage criteria",
+    "rules": "Find the insurer's published appeal rules",
     "draft": "Match medical records and draft the appeal",
     "approve": "You review and approve",
     "file": "File the appeal in the portal",
@@ -40,7 +42,7 @@ def reset_state() -> None:
             run_id=state.get("run_id", 0) + 1 if state else 1,
             steps={k: {"name": v, "status": "waiting", "session": None, "view": None, "error": None}
                    for k, v in STEP_NAMES.items()},
-            facts=None, criteria=None, evidence=[], letter=None, confirmation=None, appeal_status=None,
+            facts=None, criteria=None, rules=None, evidence=[], letter=None, confirmation=None, appeal_status=None,
             agent_seconds=0.0,  # measured H agent time up to the filed appeal; excludes time waiting on you
         )
 
@@ -58,16 +60,26 @@ def set_step(key: str, **fields: Any) -> None:
         state["steps"][key].update(fields)
 
 
+READ_ONLY = {"read", "criteria", "rules", "status"}  # safe to retry: they never change anything in the portal
+RETRIES = 1
+
+
 def run_h(key: str, fn: Any, *args: Any) -> Any:
     set_step(key, status="running", error=None)
     started = time.monotonic()
-    try:
-        result = fn(*args, on_start=lambda sid, view: set_step(key, session=sid, view=view))
-    except Exception as exc:  # surfaced in the dashboard, never swallowed
-        set_step(key, status="failed", error=str(exc))
-        raise
+    attempts = 1 + (RETRIES if key in READ_ONLY else 0)
+    for attempt in range(1, attempts + 1):
+        try:
+            result = fn(*args, on_start=lambda sid, view: set_step(key, session=sid, view=view))
+            break
+        except Exception as exc:  # surfaced in the dashboard, never swallowed
+            if attempt < attempts:
+                set_step(key, error=f"Retrying after: {exc}")
+                continue
+            set_step(key, status="failed", error=str(exc))
+            raise
     set_step(key, status="done")
-    if key in ("read", "criteria", "file"):
+    if key in ("read", "criteria", "rules", "file"):
         with lock:
             state["agent_seconds"] += time.monotonic() - started
     return result
@@ -77,12 +89,16 @@ def investigate() -> None:
     facts = run_h("read", steps.read_denial)
     with lock:
         state["facts"] = facts.model_dump()
-    criteria = run_h("criteria", steps.find_criteria, facts)
+    with ThreadPoolExecutor(max_workers=2) as pool:  # two H agents browse aetna.com at the same time
+        criteria_job = pool.submit(run_h, "criteria", steps.find_criteria, facts)
+        rules_job = pool.submit(run_h, "rules", steps.find_appeal_rules, facts)
+        criteria, rules = criteria_job.result(), rules_job.result()
     set_step("draft", status="running")
     evidence = match_evidence(criteria)
-    letter = draft_letter(facts, criteria, evidence)
+    letter = draft_letter(facts, criteria, evidence, rules)
     with lock:
         state["criteria"] = criteria.model_dump()
+        state["rules"] = rules.model_dump()
         state["evidence"] = [{"criterion": e.criterion, "evidence": e.evidence, "met": e.met} for e in evidence]
         state["letter"] = letter
     set_step("draft", status="done")

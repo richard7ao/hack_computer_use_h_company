@@ -295,7 +295,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : "#"; } catch { return "#"; } };
 // only touch the DOM when the markup changed, so open disclosures, focus and links survive the 1.5 s poll
 const setHTML = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
-const ORDER = ["read", "criteria", "draft", "approve", "file", "status"];
+const ORDER = ["read", "criteria", "rules", "draft", "approve", "file", "status"];
 const DOING = {
   read: "Signed in to your insurer's portal, reading the denial and its reason code.",
   criteria: "Searching the public web for the insurer's own published coverage policy for this service.",
@@ -324,13 +324,13 @@ if (mock) fetch("/mock_run.json").then(r => r.ok ? r.json() : null).then(j => { 
 function fixture(name) {
   const at = MOCKS.indexOf(name);
   const view = "https://agents.hcompany.ai/live/demo-session";
-  const st = (k, status) => ({ name: {read:"Read the denial in the insurer portal",criteria:"Find the insurer's published coverage criteria",draft:"Match medical records and draft the appeal",approve:"You review and approve",file:"File the appeal in the portal",status:"Follow up on the appeal status"}[k],
+  const st = (k, status) => ({ name: {read:"Read the denial in the insurer portal",criteria:"Find the insurer's published coverage criteria",rules:"Find the insurer's published appeal rules",draft:"Match medical records and draft the appeal",approve:"You review and approve",file:"File the appeal in the portal",status:"Follow up on the appeal status"}[k],
     status, session: status === "waiting" || ["draft","approve"].includes(k) ? null : "ses_" + k, view: status === "waiting" || ["draft","approve"].includes(k) ? null : view, error: null });
   const plan = [
-    {read:"done",criteria:"running",draft:"waiting",approve:"waiting",file:"waiting",status:"waiting"},
-    {read:"done",criteria:"done",draft:"done",approve:"running",file:"waiting",status:"waiting"},
-    {read:"done",criteria:"done",draft:"done",approve:"done",file:"done",status:"running"},
-    {read:"done",criteria:"done",draft:"done",approve:"done",file:"done",status:"done"},
+    {read:"done",criteria:"running",rules:"running",draft:"waiting",approve:"waiting",file:"waiting",status:"waiting"},
+    {read:"done",criteria:"done",rules:"done",draft:"done",approve:"running",file:"waiting",status:"waiting"},
+    {read:"done",criteria:"done",rules:"done",draft:"done",approve:"done",file:"done",status:"running"},
+    {read:"done",criteria:"done",rules:"done",draft:"done",approve:"done",file:"done",status:"done"},
   ][at];
   const facts = { claim_id:"CLM-20481", member_name:"Jordan Ellis", plan:"Aetna Choice POS II (simulated)", service:"MRI lumbar spine without contrast",
     cpt_code:"72148", date_of_service:"2026-10-14", reason_code:"MN-01", denial_reason:"Not medically necessary",

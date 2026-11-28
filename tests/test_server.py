@@ -21,11 +21,16 @@ CRITERIA = steps.CoverageCriteria(source_title="CPB 0236", source_url="https://w
                                   criteria=[steps.Criterion(text="Rapidly progressing neurological deficit")])
 
 
+RULES = steps.AppealRules(source_title="Appeals", source_url="https://www.aetna.com/appeals", how_to_submit="Online.",
+                          deadline_days=180, external_review="You can ask for an external review.")
+
+
 @pytest.fixture
 def api(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     calls: dict[str, Any] = {"filed": 0, "stored": None, "release": threading.Event()}
     monkeypatch.setattr(steps, "read_denial", lambda on_start=None: FACTS)
     monkeypatch.setattr(steps, "find_criteria", lambda facts, on_start=None: CRITERIA)
+    monkeypatch.setattr(steps, "find_appeal_rules", lambda facts, on_start=None: RULES)
 
     def file_appeal(claim_id: str, letter: str, approval: steps.Approval, code: str, on_start: Any = None) -> Any:
         calls["release"].wait(5)
@@ -113,3 +118,22 @@ def test_run_refuses_when_portal_is_unreachable(api: dict[str, Any], monkeypatch
     resp = api["client"].post("/api/run")
     assert resp.status_code == 503 and "unreachable" in resp.json()["detail"]
     assert api["client"].get("/api/state").json()["steps"]["read"]["status"] == "waiting"
+
+
+def test_read_only_step_is_retried_once_without_a_human(api: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reliability: a flaky read-only H session is retried automatically; filing is never retried."""
+    calls = {"n": 0}
+
+    def flaky(on_start: Any = None) -> steps.DenialFacts:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("cloud browser hiccup")
+        return FACTS
+
+    monkeypatch.setattr(steps, "read_denial", flaky)
+    c = api["client"]
+    c.post("/api/run")
+    s = wait_for(c, lambda s: s["steps"]["approve"]["status"] == "running")
+    assert calls["n"] == 2 and s["steps"]["read"]["status"] == "done"
+    assert "within the 180 days" in s["letter"] and s["rules"]["source_url"] == "https://www.aetna.com/appeals"
+    assert "file" not in server.READ_ONLY
