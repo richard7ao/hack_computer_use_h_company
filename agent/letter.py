@@ -49,9 +49,9 @@ def match_evidence(criteria: CoverageCriteria) -> list[Evidence]:
 def draft_letter(facts: DenialFacts, criteria: CoverageCriteria, evidence: list[Evidence]) -> str:
     met = [e for e in evidence if e.met]
     points = "\n".join(f"- Criterion: {e.criterion}\n  Evidence: {e.evidence}" for e in met)
-    return f"""To: Bramble Health Appeals Department
+    return f"""To: Aetna Appeals (simulated scenario)
 Re: Request for internal appeal, claim {facts.claim_id}
-Member: {facts.member_name}, Member ID BRM-448210, {facts.plan}
+Member: {facts.member_name}, Member ID W448210533, {facts.plan}
 Service: {facts.service} (CPT {facts.cpt_code}), date of service {facts.date_of_service}
 
 I am requesting an internal appeal of the denial of this claim (reason code {facts.reason_code}, "not medically

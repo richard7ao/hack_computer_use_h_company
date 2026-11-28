@@ -25,6 +25,7 @@ class DenialFacts(BaseModel):
     reason_code: str
     denial_reason: str = Field(description="The insurer's explanation, verbatim or close to it")
     criteria_cited: str = Field(description="The coverage criteria the denial says were not documented")
+    policy_cited: str = Field(description="The insurer clinical policy the denial cites, by name and number")
     appeal_deadline_days: int
 
 
@@ -80,7 +81,7 @@ def portal_url() -> str:
 
 def portal_login_text() -> str:
     return (
-        f"Go to {portal_url()} and sign in with Member ID BRM-448210 and password "
+        f"Go to {portal_url()} and sign in with Member ID W448210533 and password "
         f"{os.environ['PORTAL_PASSWORD']}."
     )
 
@@ -108,12 +109,10 @@ def read_denial(on_start: OnStart | None = None) -> DenialFacts:
 
 def find_criteria(facts: DenialFacts, on_start: OnStart | None = None) -> CoverageCriteria:
     task = (
-        f"A health insurer denied '{facts.service}' (CPT {facts.cpt_code}) as not medically necessary. "
-        "Search the public web for a published medical coverage policy for lumbar spine MRI for low back pain, "
-        "from a US health insurer's clinical policy pages or the CMS Medicare Coverage Database. Open the policy "
-        "page and list the criteria under which lumbar spine MRI is considered medically necessary, "
-        "especially conservative therapy duration and neurological deficit red flags. Return the page title "
-        "and its exact URL. Read only: do not sign in or submit anything."
+        f"A health insurer denied '{facts.service}' (CPT {facts.cpt_code}) as not medically necessary, citing "
+        f"its policy: {facts.policy_cited}. Find that exact policy on the insurer's own public website, open it, "
+        "and list every criterion under which MRI of the lumbar spine is considered medically necessary, as "
+        "written. Return the page title and its exact URL. Read only: do not sign in or submit anything."
     )
     return run_step(task, CoverageCriteria, on_start, max_steps=50)
 

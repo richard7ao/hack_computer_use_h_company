@@ -1,4 +1,4 @@
-"""Mock member portal for a fictional insurer, Bramble Health.
+"""Simulated member portal for a demo claim with Aetna. Not affiliated with Aetna; no Aetna branding.
 
 The H agent drives this site in its cloud browser, so pages are plain semantic HTML with visible
 labels and one action per page. All data is synthetic.
@@ -15,23 +15,27 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
 DB_PATH = Path(os.environ.get("PORTAL_DB", Path(__file__).with_name("portal.db")))
 UPLOAD_DIR = DB_PATH.with_name("uploads")
-MEMBER_ID = "BRM-448210"
+MEMBER_ID = "W448210533"
 PASSWORD = os.environ.get("PORTAL_PASSWORD", "demo-pass-2026")
 REVIEWER_KEY = os.environ.get("REVIEWER_KEY", "reviewer-demo")
 SESSION_COOKIE = "bramble_session"
 
-DENIAL_LETTER = """BRAMBLE HEALTH INSURANCE - NOTICE OF ADVERSE BENEFIT DETERMINATION
+DENIAL_LETTER = """SIMULATED NOTICE FOR A HACKATHON DEMO. SYNTHETIC DATA. NOT ISSUED BY AETNA.
 
-Member: Jordan Ellis    Member ID: BRM-448210    Plan: Bramble Silver PPO
+NOTICE OF ADVERSE BENEFIT DETERMINATION
+
+Member: Jordan Ellis    Member ID: W448210533    Plan: Aetna Choice POS II (simulated)
 Claim: CLM-20481    Date of service: 2026-10-14
 Service: MRI lumbar spine without contrast (CPT 72148)
 Provider: Eastside Imaging Center
 
 Decision: DENIED
 Reason code: MN-01 Not medically necessary.
-Explanation: Advanced imaging of the lumbar spine is not considered medically necessary for low back pain
-unless the member has completed at least 6 weeks of conservative therapy, or has red-flag signs such as a
-progressive neurological deficit. The submitted claim did not document these criteria.
+Explanation: We reviewed this request against Aetna Clinical Policy Bulletin 0236, "Magnetic Resonance Imaging
+(MRI) and Computed Tomography (CT) of the Spine". Under that policy, MRI of the lumbar spine for low back pain is
+considered medically necessary when, for example, there is persistent pain with radiculopathy and objective motor
+or reflex findings after 6 weeks of conservative therapy, or a rapidly progressing neurological deficit. The
+information submitted with this claim did not show that these criteria were met.
 
 Your rights: You may request an internal appeal within 180 days of this notice. Include any medical records
 that support your request. If we uphold this decision you may request an external review.
@@ -43,7 +47,17 @@ CLAIMS = [
     ("CLM-20211", "2026-09-02", "Office visit, established patient (CPT 99214)", "$180.00", "Paid"),
 ]
 
-app = FastAPI(title="Bramble Health member portal")
+app = FastAPI(title="Simulated member portal")
+
+BANNER = ("Simulated insurance portal for a hackathon demo. Not affiliated with or endorsed by Aetna. "
+          "All data is synthetic.")
+
+
+@app.middleware("http")
+async def no_index(request: Request, call_next):  # type: ignore[no-untyped-def]
+    response = await call_next(request)
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 def db() -> sqlite3.Connection:
@@ -79,17 +93,18 @@ def page(title: str, body: str, logged_in: bool = True) -> HTMLResponse:
     )
     return HTMLResponse(
         f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)} - Bramble Health</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>{html.escape(title)} - Member portal (simulation)</title>
 <style>
 body{{font-family:system-ui,sans-serif;max-width:860px;margin:0 auto;padding:16px;background:#f6f7f4;color:#1d2a1f}}
-header{{background:#2f5d3a;color:#fff;padding:14px 18px;font-size:22px;font-weight:600}}
+.banner{{background:#fff4d6;border:1px solid #e0c46c;padding:8px 12px;font-size:14px;margin-top:8px}}
+header{{background:#33413a;color:#fff;padding:14px 18px;font-size:22px;font-weight:600}}
 nav{{margin:12px 0;font-size:17px}} a{{color:#235a8c}}
 table{{width:100%;border-collapse:collapse;background:#fff}} th,td{{border:1px solid #ccd;padding:10px;text-align:left}}
 .btn{{display:inline-block;background:#235a8c;color:#fff;padding:12px 22px;border:0;font-size:17px;border-radius:4px;text-decoration:none;cursor:pointer}}
 pre{{white-space:pre-wrap;background:#fff;border:1px solid #ccd;padding:14px}}
 label{{display:block;margin-top:14px;font-weight:600}} input,textarea{{font-size:16px;padding:8px;width:100%;box-sizing:border-box}}
 .denied{{color:#a32020;font-weight:700}} .ok{{color:#1f7a35;font-weight:700}}
-</style></head><body><header>Bramble Health - Member Portal</header>{nav}<main><h1>{html.escape(title)}</h1>{body}</main></body></html>"""
+</style></head><body><header>Member Portal (simulation)</header><div class="banner" role="note">{BANNER}</div>{nav}<main><h1>{html.escape(title)}</h1>{body}</main></body></html>"""
     )
 
 

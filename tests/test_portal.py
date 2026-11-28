@@ -21,7 +21,7 @@ def client(tmp_path):
 
 
 def login(c, password="demo-pass-2026"):
-    return c.post("/login", data={"member_id": "BRM-448210", "password": password}, follow_redirects=False)
+    return c.post("/login", data={"member_id": "W448210533", "password": password}, follow_redirects=False)
 
 
 def test_claims_require_login(client):
@@ -60,3 +60,13 @@ def test_appeal_without_confirmation_is_not_filed(client):
     resp = c.post("/claims/CLM-20481/appeal", data={"letter": "x" * 80})
     assert "Appeal not submitted" in resp.text
     assert "You have no appeals" in c.get("/appeals").text
+
+
+def test_every_page_says_simulated_and_is_not_indexed(client):
+    """The portal names a real insurer, so it must never pass for the real thing or be indexed."""
+    c, _ = client
+    resp = c.get("/")
+    assert "Not affiliated with or endorsed by Aetna" in resp.text
+    assert resp.headers["x-robots-tag"] == "noindex, nofollow"
+    login(c)
+    assert "NOT ISSUED BY AETNA" in c.get("/claims/CLM-20481").text
