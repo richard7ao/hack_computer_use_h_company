@@ -382,11 +382,21 @@ footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;col
   .seal path{stroke-dashoffset:0}
 }
 </style>
+<style>
+.modes{display:inline-flex;border:1px solid var(--line, #DEDBD3);border-radius:8px;overflow:hidden;margin-right:8px}
+.modes a{padding:7px 14px;font-size:14px;font-weight:500;color:inherit;text-decoration:none}
+.modes a.on{background:#17181A;color:#fff}
+.modes a#mode-live.on::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#2fbf71;margin-right:7px;vertical-align:1px}
+.mode-banner{display:none;margin:0;padding:10px 16px;font-size:14px;text-align:center;background:#17181A;color:#fff}
+.mode-banner.show{display:block}
+</style>
 </head>
 <body>
+<p class="mode-banner" id="mode-banner" role="status"></p>
 <header class="top">
   <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 14a8 8 0 0 0 15 2"/><path d="M20 10A8 8 0 0 0 5 8"/><path d="M19 4v4h-4"/><path d="M5 20v-4h4"/></svg>Overturn</div>
   <div class="case" id="case"></div>
+  <nav class="modes" aria-label="Mode"><a id="mode-live" href="?">Live</a><a id="mode-replay" href="?mock=policies">Replay</a></nav>
   <button class="linkbtn" id="home" type="button">Your insurance</button>
   <button class="btn quiet" id="fight" type="button">Fight this denial</button>
   <button class="btn" id="full" type="button">Start full flow</button>
@@ -1045,7 +1055,24 @@ function tickTimers() {
 }
 setInterval(tickTimers, 1000);
 
-async function tick() { try { render(await (await fetch("/api/state")).json()); } catch (e) {} setTimeout(tick, 1500); }
+// Live = real H agents via this machine's server; Replay = ?mock= snapshots of a captured run (never calls the API)
+document.getElementById(mock ? "mode-replay" : "mode-live").classList.add("on");
+function modeBanner(text) {
+  const b = document.getElementById("mode-banner");
+  b.textContent = text || ""; b.classList.toggle("show", !!text);
+}
+if (mock) modeBanner("Replay of a real captured run. Nothing here calls the agents. Switch to Live to run them for real.");
+async function tick() {
+  try {
+    const r = await fetch("/api/state");
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json());
+    modeBanner("");
+  } catch (e) {
+    modeBanner("Live mode needs the Overturn server on this machine (uv run --env-file .env uvicorn agent.server:app --port 8702). Use Replay to browse a captured run.");
+  }
+  setTimeout(tick, 1500);
+}
 if (mock) render(fixture(mock)); else tick();
 </script>
 </body>
