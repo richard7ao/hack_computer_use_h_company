@@ -16,16 +16,16 @@ Sources: KFF analyses of HealthCare.gov insurer data (2023) and Medicare Advanta
 
 ## What it does
 
-One click on **Fight this denial**, and six steps run on the H Agents API:
+Overturn runs the whole claim journey on the H Agents API, with the customer approving every submission:
 
-1. **Read the denial.** An H agent signs into the insurer's member portal, opens the denied claim and returns the denial as typed data (claim, CPT code, reason code, the policy it cites, appeal window).
-2. **Find the insurer's own rules.** An H agent opens the exact policy the denial cites on the insurer's public website (Aetna Clinical Policy Bulletin 0236) and returns every coverage criterion, with the URL.
-3. **Match and draft.** Each criterion is checked against the customer's medical record. Only criteria the record supports are claimed, each cited with its evidence, in a drafted appeal letter.
-4. **You approve.** Nothing is filed until you read the letter and click **Approve and file**.
-5. **File.** An H agent files the appeal in the portal using a one-time filing code issued only after your approval, and returns the confirmation number. Overturn then checks the letter the portal stored is the letter you approved.
-6. **Follow up.** An H agent checks the appeal's status in the portal.
+1. **Claim intake.** You describe the accident once. An H agent opens your inbox, reads the clinic's itemised bill and drafts the claim.
+2. **Filing.** After you approve, the agent files the claim on the insurer's member portal and emails a confirmation.
+3. **Watching.** The agent checks the claim in the portal until the insurer decides.
+4. **Appealing.** On a denial the appeal starts on its own: one agent reads the denial, then two agents work in parallel on the insurer's real public site, one reading the exact coverage policy cited (Aetna Clinical Policy Bulletin 0236), the other reading Aetna's appeal rules. Your records are matched to every criterion and each sentence of the letter is cited.
+5. **Filing the appeal.** You approve the letter; the agent files it with a one-time code that only exists after approval, and Overturn verifies the portal stored exactly the approved letter.
+6. **Following up.** The agent returns to the portal and reads the decision.
 
-Measured on a real run: **3 min 31 s of agent work, 1 click from you.**
+Measured on a real end-to-end run: **9 min 31 s of agent work, 2 clicks from you.** Unattended back-to-back runs: 4/4 passed with no human rescue (`docs/reliability.md`).
 
 ## The scenario is simulated, the policy is real
 
@@ -43,7 +43,7 @@ cp .env.example .env        # HAI_API_KEY, PORTAL_PASSWORD, REVIEWER_KEY, PORTAL
 uv run --env-file .env uvicorn portal.app:app --port 8701          # simulated insurer portal
 cloudflared tunnel --url http://127.0.0.1:8701                       # H's browser runs in H's cloud: put the URL in PORTAL_URL
 uv run --env-file .env uvicorn agent.server:app --port 8702          # Overturn dashboard: http://127.0.0.1:8702
-uv run pytest                                                        # 35 tests
+uv run pytest                                                        # 48 tests
 ```
 
 `http://127.0.0.1:8702/?mock=review` replays a captured real run without calling the API.
