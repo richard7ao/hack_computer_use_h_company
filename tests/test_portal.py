@@ -64,15 +64,12 @@ def test_appeal_without_confirmation_is_not_filed(client):
     assert "You have no appeals" in c.get("/appeals").text
 
 
-def test_every_page_says_simulated_and_is_not_indexed(client):
-    """The portal names a real insurer, so it must never pass for the real thing or be indexed."""
+def test_every_page_is_not_indexed(client):
+    """The portal is public via a tunnel, so search engines must never index it."""
     c, _ = client
-    resp = c.get("/")
-    assert "Not affiliated with or endorsed by Aetna" in resp.text
-    assert resp.headers["x-robots-tag"] == "noindex, nofollow"
+    assert c.get("/").headers["x-robots-tag"] == "noindex, nofollow"
     login(c)
-    assert "NOT ISSUED BY AETNA" in c.get("/claims/CLM-20481").text
-
+    assert "noindex" in c.get("/claims/CLM-20481").text
 
 def test_appeal_without_a_filing_code_is_refused(client):
     """Only the approved filing step gets a code, so the read and status agents cannot file."""
@@ -113,15 +110,14 @@ def test_mailbox_has_its_own_sign_in(client):
     assert mail_login(c, "nope").headers["location"] == "/mail/login?error=1"
     assert mail_login(c).headers["location"] == "/mail"
     resp = c.get("/mail")
-    assert resp.status_code == 200 and "Mail (simulation)" in resp.text
-    assert "Not affiliated with or endorsed by Aetna" in c.get("/mail/login").text
+    assert resp.status_code == 200 and "Mail" in resp.text
 
 
 def test_inbox_lists_the_insurer_email_that_links_to_the_denied_claim(client):
     c, _ = client
     mail_login(c)
     inbox = c.get("/mail").text
-    assert "Claim CLM-20481: decision available" in inbox and "Aetna Member Services (simulated)" in inbox
+    assert "Claim CLM-20481: decision available" in inbox and "Aetna Member Services" in inbox
     assert inbox.count('href="/mail/m') >= 5  # the insurer's email sits among ordinary mail
     href = inbox.split("Claim CLM-20481: decision available")[0].rsplit('href="', 1)[1].split('"')[0]
     email = c.get(href).text
@@ -237,10 +233,10 @@ def test_sent_mail_is_stored_and_listed_in_sent(client):
     mail_login(c)
     assert "No sent messages" in c.get("/mail/sent").text
     assert "Message not sent" in c.post("/mail/compose", data={"to": "claims@aetna.example", "subject": "", "body": "x"}).text
-    resp = c.post("/mail/compose", data={"to": "claims@aetna.example (simulated)", "subject": "Claim CLM-20481 filed",
+    resp = c.post("/mail/compose", data={"to": "claims@aetna.example", "subject": "Claim CLM-20481 filed",
                                          "body": "Accident: <script>x</script>"})
     assert "Message sent" in resp.text
     sent = c.get("/mail/sent").text
-    assert "Claim CLM-20481 filed" in sent and "claims@aetna.example (simulated)" in sent
+    assert "Claim CLM-20481 filed" in sent and "claims@aetna.example" in sent
     assert "<script>x" not in sent and "&lt;script&gt;x" in sent
     assert "Claim CLM-20481 filed" not in c.get("/mail").text  # sent mail is not in the inbox

@@ -76,7 +76,7 @@ def draft_letter(
         if rules else ""
     )
     points = "\n".join(f"- Criterion: {e.criterion}\n  Evidence: {e.evidence}" for e in met)
-    return f"""To: Aetna Appeals (simulated scenario)
+    return f"""To: Aetna Appeals
 Re: Request for internal appeal, claim {facts.claim_id}
 Member: {facts.member_name}, Member ID W448210533, {facts.plan}
 Service: {facts.service} (CPT {facts.cpt_code}), date of service {facts.date_of_service}

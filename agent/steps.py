@@ -21,7 +21,7 @@ class DenialFacts(BaseModel):
     email_subject: str = Field(description="Subject line of the insurer's email in the mailbox that led to the claim")
     claim_id: str
     member_name: str
-    plan: str = Field(description="Plan name only, e.g. 'Aetna Choice POS II (simulated)'; no provider or other fields")
+    plan: str = Field(description="Plan name only, e.g. 'Aetna Choice POS II'; no provider or other fields")
     service: str
     cpt_code: str
     date_of_service: str
@@ -249,7 +249,7 @@ def check_status(confirmation_number: str, on_start: OnStart | None = None) -> A
 
 
 MAIL_LOGIN = "sign in to the mailbox with email address jordan.ellis@mail.example and password {}."
-CLAIMS_DESK = "claims@aetna.example (simulated)"  # simulated mailbox: nothing is sent off the portal server
+CLAIMS_DESK = "claims@aetna.example"  # portal mailbox: nothing is sent off the portal server
 
 
 def read_bill(on_start: OnStart | None = None) -> ClaimDetails:

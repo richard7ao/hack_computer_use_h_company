@@ -12,7 +12,7 @@ from agent.steps import Approval, CoverageCriteria, Criterion, DenialFacts, appr
 
 FACTS = DenialFacts(
     email_subject="Claim CLM-20481: decision available",
-    claim_id="CLM-20481", member_name="Jordan Ellis", plan="Aetna Choice POS II (simulated)",
+    claim_id="CLM-20481", member_name="Jordan Ellis", plan="Aetna Choice POS II",
     service="MRI lumbar spine without contrast", cpt_code="72148", date_of_service="2026-10-14",
     reason_code="MN-01", denial_reason="Not medically necessary",
     criteria_cited="6 weeks of conservative therapy or a progressive neurological deficit.", appeal_deadline_days=180, policy_cited="Aetna Clinical Policy Bulletin 0236",

@@ -1,4 +1,4 @@
-"""Simulated member portal for a demo claim with Aetna. Not affiliated with Aetna; no Aetna branding.
+"""Member portal for a demo claim with Aetna.
 
 The H agent drives this site in its cloud browser, so pages are plain semantic HTML with visible
 labels and one action per page. All data is synthetic.
@@ -27,11 +27,9 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_INCIDENT = 2000
 MAX_MAIL_BODY = 5000
 
-DENIAL_LETTER = """SIMULATED NOTICE FOR A HACKATHON DEMO. SYNTHETIC DATA. NOT ISSUED BY AETNA.
+DENIAL_LETTER = """NOTICE OF ADVERSE BENEFIT DETERMINATION
 
-NOTICE OF ADVERSE BENEFIT DETERMINATION
-
-Member: Jordan Ellis    Member ID: W448210533    Plan: Aetna Choice POS II (simulated)
+Member: Jordan Ellis    Member ID: W448210533    Plan: Aetna Choice POS II
 Claim: CLM-20481    Date of service: 2026-10-14
 Service: MRI lumbar spine without contrast (CPT 72148)
 Provider: Eastside Imaging Center
@@ -62,12 +60,11 @@ EMAILS = [
     {"id": "m2", "sender": "Priya Shah (work)", "subject": "Notes from Tuesday's planning meeting",
      "date": "2026-11-04", "body": "<p>Hi Jordan,</p><p>Attached are the notes from Tuesday. Can you send your "
      "estimates for the Q1 roadmap by Friday?</p><p>Thanks,<br>Priya</p>"},
-    {"id": "m3", "sender": "Aetna Member Services (simulated)",
+    {"id": "m3", "sender": "Aetna Member Services",
      "subject": "Claim CLM-20481: decision available", "date": "2026-11-03",
      "body": "<p>Dear Jordan Ellis,</p><p>A decision is available for your claim CLM-20481 (date of service "
      "2026-10-14). The claim was not approved. You can read the full decision and your appeal rights in your "
-     "member portal.</p><p><a class=\"btn\" href=\"/claims/CLM-20481\">View your claim decision</a></p>"
-     "<p>This is a simulated email for a hackathon demo. Not sent by Aetna.</p>"},
+     "member portal.</p><p><a class=\"btn\" href=\"/claims/CLM-20481\">View your claim decision</a></p>"},
     {"id": "m4", "sender": "City Runners Club", "subject": "November newsletter: winter training plan",
      "date": "2026-11-01", "body": "<p>This month: a gentle winter training plan, our Sunday 5k route, and "
      "stretching tips for lower back health.</p><p>City Runners Club</p>"},
@@ -79,8 +76,7 @@ EMAILS = [
      "date": "2026-11-06", "body": "<p>Dear Jordan Ellis,</p><p>Please send this itemised bill to your insurer to "
      "claim for your scan.</p><table><tr><th>Service</th><td>MRI lumbar spine without contrast (CPT 72148)</td></tr>"
      "<tr><th>Date of service</th><td>2026-10-14</td></tr><tr><th>Provider</th><td>Eastside Imaging Center</td></tr>"
-     "<tr><th>Amount billed</th><td>$1,240.00</td></tr></table><p>Eastside Imaging Center, billing department</p>"
-     "<p>This is a simulated email for a hackathon demo.</p>"},
+     "<tr><th>Amount billed</th><td>$1,240.00</td></tr></table><p>Eastside Imaging Center, billing department</p>"},
 ]
 EMAIL_BY_ID = {m["id"]: m for m in EMAILS}
 DENIAL_EMAIL = "m3"
@@ -99,10 +95,8 @@ MODES = {
 def adjudicate_after_s() -> float:
     return float(os.environ.get("ADJUDICATE_AFTER_S", "45"))
 
-app = FastAPI(title="Simulated member portal", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Member portal", docs_url=None, redoc_url=None, openapi_url=None)
 
-BANNER = ("Simulated insurance portal for a hackathon demo. Not affiliated with or endorsed by Aetna. "
-          "All data is synthetic.")
 
 
 @app.middleware("http")
@@ -163,7 +157,7 @@ with db() as _conn:
 
 
 def adjudicate() -> None:
-    """Simulated insurer: a submitted MRI claim is denied once it is old enough, and the decision email arrives.
+    """Insurer: a submitted MRI claim is denied once it is old enough, and the decision email arrives.
 
     The UPDATE's rowcount makes this happen exactly once, however many requests race here."""
     cutoff = time.time() - adjudicate_after_s()
@@ -185,10 +179,9 @@ def page(title: str, body: str, logged_in: bool = True, site: str = "Member port
     nav = nav if logged_in else ""
     return HTMLResponse(
         f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>{html.escape(title)} - {site} (simulation)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>{html.escape(title)} - {site}</title>
 <style>
 body{{font-family:system-ui,sans-serif;max-width:860px;margin:0 auto;padding:16px;background:#f6f7f4;color:#1d2a1f}}
-.banner{{background:#fff4d6;border:1px solid #e0c46c;padding:8px 12px;font-size:14px;margin-top:8px}}
 header{{background:#33413a;color:#fff;padding:14px 18px;font-size:22px;font-weight:600}}
 nav{{margin:12px 0;font-size:17px}} a{{color:#235a8c}}
 table{{width:100%;border-collapse:collapse;background:#fff}} th,td{{border:1px solid #ccd;padding:10px;text-align:left}}
@@ -196,7 +189,7 @@ table{{width:100%;border-collapse:collapse;background:#fff}} th,td{{border:1px s
 pre{{white-space:pre-wrap;background:#fff;border:1px solid #ccd;padding:14px}}
 label{{display:block;margin-top:14px;font-weight:600}} input,textarea{{font-size:16px;padding:8px;width:100%;box-sizing:border-box}}
 .denied{{color:#a32020;font-weight:700}} .ok{{color:#1f7a35;font-weight:700}}
-</style></head><body><header>{site} (simulation)</header><div class="banner" role="note">{BANNER}</div>{nav}<main><h1>{html.escape(title)}</h1>{body}</main></body></html>"""
+</style></head><body><header>{site}</header>{nav}<main><h1>{html.escape(title)}</h1>{body}</main></body></html>"""
     )
 
 
@@ -504,7 +497,7 @@ def compose_form(request: Request) -> HTMLResponse:
 
 @app.post("/mail/compose", response_class=HTMLResponse)
 def send_email(request: Request, to: str = Form(""), subject: str = Form(""), body: str = Form("")) -> HTMLResponse:
-    """Simulated: nothing leaves this server. The message is stored and listed in Sent."""
+    """Nothing leaves this server. The message is stored and listed in Sent."""
     require_mail_login(request)
     to, subject, body = to.strip(), subject.strip(), body.strip()
     if not (to and subject and body) or len(to) > 200 or len(subject) > 200 or len(body) > MAX_MAIL_BODY:

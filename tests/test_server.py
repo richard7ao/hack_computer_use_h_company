@@ -13,7 +13,7 @@ from agent.letter import match_evidence  # noqa: F401  (imported for parity with
 
 FACTS = steps.DenialFacts(
     email_subject="Claim CLM-20481: decision available",
-    claim_id="CLM-20481", member_name="Jordan Ellis", plan="Aetna Choice POS II (simulated)",
+    claim_id="CLM-20481", member_name="Jordan Ellis", plan="Aetna Choice POS II",
     service="MRI lumbar spine without contrast", cpt_code="72148", date_of_service="2026-10-14",
     reason_code="MN-01", denial_reason="Not medically necessary", criteria_cited="x",
     policy_cited="Aetna Clinical Policy Bulletin 0236", appeal_deadline_days=180,
@@ -415,7 +415,7 @@ def test_full_flow_step_prompts_are_read_only_and_validated(monkeypatch: pytest.
     with pytest.raises(PermissionError):
         steps.send_confirmation("CLM-20481", details, steps.approve_claim(BILL))
     steps.send_confirmation("CLM-20481", details, steps.approve_claim(details))
-    assert "claims@aetna.example (simulated)" in seen[-1] and "Claim CLM-20481 filed" in seen[-1]
+    assert "claims@aetna.example" in seen[-1] and "Claim CLM-20481 filed" in seen[-1]
     assert seen[-1].count("</message>") == 1  # customer text cannot close the message block
 
 

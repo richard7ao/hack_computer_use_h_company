@@ -406,7 +406,7 @@ def recheck() -> dict[str, bool]:
 
 @app.post("/api/demo/overturn")
 def demo_overturn() -> dict[str, Any]:
-    """Demo-only: plays the insurer's reviewer deciding the appeal in the simulated portal."""
+    """Demo-only: plays the insurer's reviewer deciding the appeal in the portal."""
     if not state["confirmation"]:
         raise HTTPException(409, "No appeal filed yet")
     return portal_operator("/reviewer/decide", confirmation=state["confirmation"])

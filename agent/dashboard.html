@@ -409,7 +409,7 @@ footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;col
     <section id="policies" class="hidden" aria-label="Your policies"></section>
     <section class="panel hidden" id="accident" aria-labelledby="acc-h">
       <h2 id="acc-h">Create a claim: what happened?</h2>
-      <p class="sub">Health policy, Aetna Choice POS II (simulated). Leave a field blank and the agent reads it from the clinic's bill in your inbox. Nothing is filed until you approve.</p>
+      <p class="sub">Health policy, Aetna Choice POS II. Leave a field blank and the agent reads it from the clinic's bill in your inbox. Nothing is filed until you approve.</p>
       <div class="cf">
         <label class="wide">Accident / incident details<textarea id="aIncident">Cycling accident on 2 Sep 2026: fell on my left side on Mile End Road. Lower back pain radiating down my left leg; GP referred me for an MRI after 6 weeks of physio.</textarea></label>
         <label>Service<input id="aService" placeholder="Read from the clinic's bill"></label>
@@ -433,7 +433,7 @@ footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;col
       </div>
       <div class="filed-actions">
         <button class="btn quiet" id="recheck" type="button">Check status again</button>
-        <button class="linkbtn" id="overturn" type="button" title="Demo only: plays the insurer's reviewer in the simulated portal">Reviewer decides (demo)</button>
+        <button class="linkbtn" id="overturn" type="button" title="Demo only: plays the insurer's reviewer">Reviewer decides (demo)</button>
       </div>
     </section>
     <div class="col">
@@ -481,7 +481,7 @@ footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;col
 
   <aside class="rail" id="rail" aria-label="Claim and step details"></aside>
 </div>
-<footer>Simulated claim. Not affiliated with Aetna. Built on H Agents API.</footer>
+<footer>Built on H Agents API.</footer>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -500,7 +500,7 @@ const NAMES = { read: "Find the denial in your inbox and read it", criteria: "Fi
   watch: "Watch the claim until the insurer decides" };
 const DOING = {
   intake: "Signing in to your mailbox and reading the itemised bill from Eastside Imaging Center: service, date, provider and amount.",
-  email: "Emailing the claim number and your accident summary to the insurer's claims desk from your mailbox (simulated).",
+  email: "Emailing the claim number and your accident summary to the insurer's claims desk from your mailbox.",
   watch: "Checking the claim in the insurer's portal until a decision is posted, about every 20 seconds.",
   read: "Signing in to your mailbox, finding the insurer's email, then reading the denial and its reason code in the portal.",
   criteria: "Searching the public web for the insurer's own published coverage policy for this service.",
@@ -584,7 +584,7 @@ function fixture(name) {
     {read:"done",criteria:"done",rules:"done",draft:"done",approve:"done",file:"done",status:"running"},
     {read:"done",criteria:"done",rules:"done",draft:"done",approve:"done",file:"done",status:"done"},
   ][at];
-  const facts = { email_subject:"Claim CLM-20481: decision available", claim_id:"CLM-20481", member_name:"Jordan Ellis", plan:"Aetna Choice POS II (simulated)", service:"MRI lumbar spine without contrast",
+  const facts = { email_subject:"Claim CLM-20481: decision available", claim_id:"CLM-20481", member_name:"Jordan Ellis", plan:"Aetna Choice POS II", service:"MRI lumbar spine without contrast",
     cpt_code:"72148", date_of_service:"2026-10-14", reason_code:"MN-01", denial_reason:"Not medically necessary",
     criteria_cited:"Failed conservative therapy or a progressive neurological deficit.", appeal_deadline_days:180 };
   const met = [
@@ -721,7 +721,7 @@ function typeset(text, cites) {
 /* ---------- render ---------- */
 function headCopy(s, steps, keys) {
   const f = s.facts, any = ORDER.some(k => steps[k].status !== "waiting"), cl = s.claim || {}, d = cl.details;
-  if (showHome(s)) return { h: "Your insurance", l: "Jordan Ellis · four policies (simulated). Create a claim and the agent reads the bill, files the claim, watches it, and fights a denial for you. Nothing is filed until you approve." };
+  if (showHome(s)) return { h: "Your insurance", l: "Jordan Ellis · four policies. Create a claim and the agent reads the bill, files the claim, watches it, and fights a denial for you. Nothing is filed until you approve." };
   const failed = keys.find(k => steps[k].status === "failed");
   if (failed) return { h: "The agent stopped", l: `${steps[failed].name} failed. The error is shown next to that step. Fix the cause, then start again.` };
   if (s.outcome === PAID) return { win: true, h: PAID, l: `Your insurer approved claim ${cl.claim_number || ""}. There is nothing to appeal.` };
@@ -759,7 +759,7 @@ function render(s) {
   setHTML($("head"), (c.win ? `<div class="seal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>` : "")
     + `<h1>${esc(c.h)}</h1><p class="lede">${esc(c.l)}</p><p class="notice" id="notice" role="status"></p>`);
   const cn = f ? f.claim_id : (s.claim || {}).claim_number;
-  setHTML($("case"), cn || f ? `<span>Claim <b>${esc(cn)}</b></span><span>Jordan Ellis</span><span>${esc(f ? f.plan : "Aetna Choice POS II (simulated)")}</span>` : "");
+  setHTML($("case"), cn || f ? `<span>Claim <b>${esc(cn)}</b></span><span>Jordan Ellis</span><span>${esc(f ? f.plan : "Aetna Choice POS II")}</span>` : "");
 
   // journey + hero: the agent's own screen while an H step runs, otherwise what needs you
   setHTML($("journey"), journeyHtml(s));
@@ -1010,21 +1010,21 @@ function renderBill(s) {
     <dt>Provider</dt><dd>${esc(d.provider)}</dd><dt>Amount billed</dt><dd>${esc(d.amount)}</dd>
     ${cl.claim_number ? `<dt>Claim number</dt><dd>${esc(cl.claim_number)}</dd>` : ""}${s.claim_status ? `<dt>Status</dt><dd>${esc(s.claim_status)}</dd>` : ""}</dl>
     ${d.incident ? `<p class="qlab">What happened</p><p class="quote">${esc(d.incident)}</p>` : ""}
-    ${em === "done" ? `<p class="sub" style="margin-top:12px">Confirmation emailed to claims@aetna.example (simulated) from your mailbox.</p>` : ""}
+    ${em === "done" ? `<p class="sub" style="margin-top:12px">Confirmation emailed to claims@aetna.example from your mailbox.</p>` : ""}
     ${watchHtml(s)}
     ${review ? `<div class="approve"><button class="btn" type="button" data-act="claimGo">Approve and file claim</button><p>Nothing is filed until you approve.</p></div>` : ""}`);
 }
-const POLICIES = [  // synthetic customer, every policy simulated
-  { kind: "Health", name: "Aetna Choice POS II (simulated)", rows: [["Member", "W448210533"], ["Coverage", "Medical, imaging, physio · in-network"], ["Renews", "2027-01-01"]],
+const POLICIES = [  // synthetic customer
+  { kind: "Health", name: "Aetna Choice POS II", rows: [["Member", "W448210533"], ["Coverage", "Medical, imaging, physio · in-network"], ["Renews", "2027-01-01"]],
     bars: [["Deductible met", 1050, 1500], ["Out-of-pocket met", 1425, 6000]], claim: true },
-  { kind: "Auto", name: "Northfield Auto (simulated)", rows: [["Policy", "NA-552019"], ["Coverage", "Comprehensive · 2019 Honda Civic"], ["Renews", "2027-03-14"]] },
-  { kind: "Home", name: "Harbor Home (simulated)", rows: [["Policy", "HH-310877"], ["Coverage", "Dwelling $420,000 · contents $90,000"], ["Renews", "2027-06-02"]] },
-  { kind: "Travel", name: "Atlas Travel (simulated)", rows: [["Policy", "AT-77104"], ["Coverage", "Annual multi-trip · medical to $1M"], ["Renews", "2027-02-20"]] },
+  { kind: "Auto", name: "Northfield Auto", rows: [["Policy", "NA-552019"], ["Coverage", "Comprehensive · 2019 Honda Civic"], ["Renews", "2027-03-14"]] },
+  { kind: "Home", name: "Harbor Home", rows: [["Policy", "HH-310877"], ["Coverage", "Dwelling $420,000 · contents $90,000"], ["Renews", "2027-06-02"]] },
+  { kind: "Travel", name: "Atlas Travel", rows: [["Policy", "AT-77104"], ["Coverage", "Annual multi-trip · medical to $1M"], ["Renews", "2027-02-20"]] },
 ];
 const usd = n => "$" + n.toLocaleString("en-US");
 function policiesHtml(s) {
   const cl = s.claim || {}, open = cl.claim_number && s.outcome !== PAID && !isWin(s.appeal_status) ? 1 : 0;
-  return `<div class="pols">${POLICIES.map(p => `<article class="pol"><div class="kind"><span>${p.kind}</span><span class="sim">Simulated</span></div><h3>${esc(p.name)}</h3>
+  return `<div class="pols">${POLICIES.map(p => `<article class="pol"><div class="kind"><span>${p.kind}</span></div><h3>${esc(p.name)}</h3>
     <dl class="kv">${p.rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}<dt>Open claims</dt><dd>${p.claim ? open : 0}</dd></dl>
     ${(p.bars || []).map(([l, v, max]) => `<div class="bar"><div class="lbl"><span>${l}</span><b>${usd(v)} of ${usd(max)}</b></div><div class="tr"><i style="width:${Math.round(100 * v / max)}%"></i></div></div>`).join("")}
     ${p.claim ? `<button class="btn" type="button" data-act="newClaim">Create a claim</button>` : ""}</article>`).join("")}</div>`;
