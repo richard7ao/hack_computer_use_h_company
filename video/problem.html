@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overturn problem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,400&display=block" rel="stylesheet">
+<!-- Opening 24 s (12 bars at 120 BPM) of the Overturn demo. Every frame is a pure function of time:
+     window.seek(t) sets every style; no transitions, timers or state between frames. Rendered by render_problem.py. -->
+<style>
+:root { --bg:#F6F5F2; --ink:#17181A; --mute:#5E5C57; --line:#DEDBD3; --go:#1F5C46; --track:#ECEAE6; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); }
+body { font-family: Geist, system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+#cam { position: absolute; left: 960px; top: 540px; width: 0; height: 0; transform-origin: 0 0; }
+#shape { position: absolute; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 28px 56px -28px rgba(0,0,0,.22); }
+#o { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.layer { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; visibility: hidden; }
+.abs { position: absolute; white-space: nowrap; line-height: 1; }
+.mid { transform: translate(-50%, -50%); }
+.vmid { transform: translateY(-50%); }
+.rmid { transform: translate(-100%, -50%); }
+.tnum { font-variant-numeric: tabular-nums; }
+.mut { color: var(--mute); }
+.serif { font-family: Newsreader, Georgia, serif; font-weight: 500; letter-spacing: -.02em; }
+.rule { position: absolute; height: 2px; background: var(--line); }
+#stamp { position: absolute; left: 225px; top: 150px; border: 5px solid var(--ink); border-radius: 12px;
+         padding: 16px 26px 18px; text-align: center; color: var(--ink); }
+#stamp b { display: block; font-size: 62px; font-weight: 800; letter-spacing: .08em; line-height: 1; }
+#stamp span { display: block; font-size: 20px; font-weight: 600; letter-spacing: .02em; margin-top: 8px; }
+.dot { position: absolute; top: -11px; width: 22px; height: 22px; border-radius: 11px; border: 2px solid #fff; }
+.tab { position: absolute; top: -32px; height: 64px; line-height: 64px; font-size: 26px; font-weight: 500; text-align: center; white-space: nowrap; }
+#ind { position: absolute; top: -32px; height: 64px; border-radius: 32px; background: var(--ink); }
+#toast { position: absolute; left: 0; top: 0; height: 64px; padding: 0 28px 0 22px; border-radius: 32px; background: var(--ink);
+         color: #fff; display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 500; white-space: nowrap;
+         box-shadow: 0 18px 36px -18px rgba(0,0,0,.35); }
+#tip { position: absolute; padding: 13px 18px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 22px;
+       font-weight: 500; white-space: nowrap; line-height: 1; }
+#cursor { position: absolute; left: 0; top: 0; z-index: 10; transform-origin: 0 0; filter: drop-shadow(0 2px 3px rgba(0,0,0,.28)); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="cam">
+    <div id="shape"><div id="o">
+      <div class="layer" id="L_pill">
+        <div class="abs" style="left:-266px;top:-26px;width:52px;height:52px;border-radius:26px;background:var(--ink)">
+          <svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 30v-6a7 7 0 0 1 14 0v6l2 3H17z"/><path d="M23.5 36.5a2.6 2.6 0 0 0 5 0"/></svg>
+        </div>
+        <div class="abs t600" style="left:-196px;top:-26px;font-size:24px;font-weight:600">Aetna · Claim CLM-20481</div>
+        <div class="abs mut" style="left:-196px;top:6px;font-size:20px">Claim decision is ready</div>
+        <div class="abs rmid mut" style="left:252px;top:-12px;font-size:18px">now</div>
+      </div>
+      <div class="layer" id="L_card">
+        <div class="abs vmid" style="left:-360px;top:-212px;font-size:26px;font-weight:600">Aetna</div>
+        <div class="abs rmid mut tnum" style="left:360px;top:-212px;font-size:22px">Claim CLM-20481</div>
+        <div class="rule" style="left:-360px;top:-178px;width:720px"></div>
+        <div class="abs vmid" style="left:-360px;top:-124px;font-size:40px;font-weight:600;letter-spacing:-.01em">Claim decision</div>
+        <div class="row"><div class="abs vmid mut" style="left:-360px;top:-44px;font-size:22px">Member</div>
+          <div class="abs vmid val" style="left:-150px;top:-44px;font-size:28px;font-weight:500">Jordan Ellis</div></div>
+        <div class="row"><div class="abs vmid mut" style="left:-360px;top:16px;font-size:22px">Service</div>
+          <div class="abs vmid val" style="left:-150px;top:16px;font-size:28px;font-weight:500">MRI lumbar spine</div></div>
+        <div class="row"><div class="abs vmid mut" style="left:-360px;top:76px;font-size:22px">CPT code</div>
+          <div class="abs vmid val tnum" style="left:-150px;top:76px;font-size:28px;font-weight:500">72148</div></div>
+        <div class="row"><div class="abs vmid mut" style="left:-360px;top:136px;font-size:22px">Date</div>
+          <div class="abs vmid val tnum" style="left:-150px;top:136px;font-size:28px;font-weight:500">Nov 3, 2026</div></div>
+        <div id="stamp"><b>DENIED</b><span>Not medically necessary</span></div>
+      </div>
+      <div class="layer" id="L_n0"><div class="abs mid serif tnum" style="left:0;top:-34px;font-size:150px;color:#fff">0%</div></div>
+      <div class="layer" id="L_n1"><div class="abs mid serif tnum" style="left:0;top:-34px;font-size:150px;color:#fff">5%</div></div>
+      <div class="layer" id="L_n2"><div class="abs mid serif tnum" style="left:0;top:-34px;font-size:150px;color:#fff">10%</div></div>
+      <div class="layer" id="L_n3"><div class="abs mid serif tnum" style="left:0;top:-34px;font-size:150px;color:#fff">15%</div></div>
+      <div class="layer" id="L_n4"><div class="abs mid serif tnum" style="left:0;top:-34px;font-size:150px;color:#fff">20%</div></div>
+      <div class="layer" id="L_n5"><div class="abs mid serif" style="left:0;top:-34px;font-size:150px;color:#fff">1 <i style="font-weight:400">in</i> 5</div></div>
+      <div class="layer" id="L_clabel"><div class="abs mid" style="left:0;top:90px;font-size:30px;font-weight:500;color:#B9B6AF">claims denied</div></div>
+      <div class="layer" id="L_dots"></div>
+      <div class="layer" id="L_meter">
+        <div class="abs vmid" style="left:-460px;top:-62px;font-size:60px;font-weight:600;letter-spacing:-.02em">&lt;1% <span class="mut" style="font-weight:500">appeal</span></div>
+        <div class="abs" style="left:-460px;top:54px;width:920px;height:16px;border-radius:8px;background:var(--track)"></div>
+        <div class="abs" id="mfill" style="left:-460px;top:54px;height:16px;border-radius:8px;background:var(--ink)"></div>
+        <div class="abs" id="mknob" style="top:40px;width:44px;height:44px;border-radius:22px;background:#fff;border:3px solid var(--ink);box-shadow:0 4px 10px -4px rgba(0,0,0,.3)"></div>
+        <div class="abs mut" style="left:-460px;top:100px;font-size:20px">0%</div>
+        <div class="abs mut" style="left:460px;top:100px;font-size:20px;transform:translateX(-100%)">100%</div>
+      </div>
+      <div class="layer" id="L_msub"><div class="abs rmid mut" style="left:460px;top:-58px;font-size:24px">of denials are ever appealed</div></div>
+      <div class="layer" id="L_tabs"><div id="ind"></div></div>
+      <div class="layer" id="L_chart">
+        <div class="abs vmid serif tnum" id="pct" style="left:-390px;top:-44px;font-size:170px">0%</div>
+        <div class="abs vmid mut" style="left:-386px;top:72px;font-size:32px;font-weight:500">appeals that win</div>
+        <div class="abs" style="left:155px;top:-200px;width:150px;height:400px;border-radius:18px;background:var(--track)"></div>
+        <div class="abs" id="cfill" style="left:155px;width:150px;border-radius:18px;background:var(--go)"></div>
+        <div class="abs" id="grid" style="left:130px;top:-1px;width:200px;border-top:2px dashed #CFCBC2;transform-origin:0 0"></div>
+        <div class="abs rmid mut" id="gridl" style="left:118px;top:0;font-size:18px">50%</div>
+        <div class="abs" id="base" style="left:120px;top:199px;width:220px;height:2px;background:var(--ink);transform-origin:0 0"></div>
+        <div id="tip">KFF, ACA Marketplace 2023</div>
+      </div>
+      <div class="layer" id="L_btn"><div class="abs mid" style="left:0;top:0;font-size:40px;font-weight:600;color:#fff;letter-spacing:-.01em">Fight this denial</div></div>
+    </div></div>
+    <div id="toast"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="13" cy="13" r="9.5"/><path d="M13 8v5.5l3.5 2"/></svg>Appeal deadline: 180 days</div>
+  </div>
+  <svg id="cursor" width="44" height="62" viewBox="-2 -2 26 36"><path d="M1 1 L1 25 L7 19.5 L11 28.5 L15 26.8 L11 18 L19 18 Z" fill="#17181A" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+</div>
+<script>
+'use strict';
+const DURATION = 24;
+const INK = '#17181A', WHITE = '#FFFFFF', GO = '#1F5C46', MUTE = '#5E5C57';
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const fx = n => n.toFixed(3);
+
+/* closed-form spring step response; z >= 0.85 keeps overshoot under 1% */
+function S(tau, w, z) {
+  if (tau <= 0) return 0;
+  if (z >= 1) return 1 - Math.exp(-w * tau) * (1 + w * tau);
+  const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * tau) * (Math.cos(wd * tau) + (z * w / wd) * Math.sin(wd * tau));
+}
+/* value that changes target k times = base + k step responses: keys [[t, target, w?, z?], ...] */
+function track(base, keys, dw = 20, dz = 0.88) {
+  let prev = base; const ch = [];
+  for (const [t0, v, w = dw, z = dz] of [...keys].sort((a, b) => a[0] - b[0])) { ch.push([t0, v - prev, w, z]); prev = v; }
+  return t => { let v = base; for (const [t0, d, w, z] of ch) v += d * S(t - t0, w, z); return v; };
+}
+const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const mix = (a, b, u) => { const x = rgb(a), y = rgb(b); return `rgb(${x.map((c, i) => Math.round(c + (y[i] - c) * clamp(u))).join(',')})`; };
+function ctrack(base, keys, w = 24) {
+  const ch = [0, 1, 2].map(i => track(rgb(base)[i], keys.map(([t0, c]) => [t0, rgb(c)[i], w, 1])));
+  return t => `rgb(${ch.map(f => Math.round(clamp(f(t), 0, 255))).join(',')})`;
+}
+/* visibility 0..1 from [[in, out], ...]; swapped content exits at the change and enters ~0.06 s later */
+const vis = (windows, start = 0) => track(start, windows.flatMap(([a, b]) => [
+  ...(a != null ? [[a, 1, 26, 1]] : []), ...(b != null ? [[b, 0, 50, 1]] : [])]));
+/* cursor path in scene px: min-jerk between keys with a slight bow (none when straight, for drags) */
+function path(keys) {
+  return t => {
+    for (let i = 0; i < keys.length - 1; i++) {
+      const [t0, x0, y0] = keys[i], [t1, x1, y1, straight] = keys[i + 1];
+      if (t < t0 || t > t1) continue;
+      const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy);
+      if (d < 1e-6) return { x: x0, y: y0 };
+      const u = (t - t0) / (t1 - t0), s = u * u * u * (10 - 15 * u + 6 * u * u);
+      const bow = straight ? 0 : Math.sin(Math.PI * s) * d * 0.08;
+      return { x: x0 + dx * s - dy / d * bow, y: y0 + dy * s + dx / d * bow };
+    }
+    const k = t < keys[0][0] ? keys[0] : keys[keys.length - 1];
+    return { x: k[1], y: k[2] };
+  };
+}
+const press = clicks => track(0, clicks.flatMap(([a, b]) => [[a, 1, 70, 1], [b, 0, 36, 1]]));
+function applyLayer(e, v) {
+  e.style.visibility = v < 0.003 ? 'hidden' : 'visible';
+  e.style.opacity = fx(clamp(v));
+  const blur = (1 - clamp(v)) * 12;
+  e.style.filter = blur > 0.05 ? `blur(${fx(blur)}px)` : 'none';
+  e.style.transform = `scale(${fx(0.94 + 0.06 * clamp(v))})`;
+}
+
+let seekImpl = () => {};
+window.seek = t => seekImpl(t);
+window.DURATION = DURATION;
+window.T = DURATION;
+
+function build() {
+  /* ---- tab geometry (measured once after fonts load, so it is deterministic) ---- */
+  const TABS = ['Portal', 'Denial letter', 'Policy PDF', 'Medical records', 'Appeal form'];
+  const TAB_T = [12.0, 12.5, 13.0, 13.5, 14.0];
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = '500 26px Geist';
+  const PAD = 10, GAP = 6;
+  const tw = TABS.map(s => Math.ceil(ctx.measureText(s).width) + 56);
+  const off = tw.map((_, i) => PAD + tw.slice(0, i).reduce((a, b) => a + b + GAP, 0));
+  const barW = n => 2 * PAD + tw.slice(0, n).reduce((a, b) => a + b, 0) + GAP * (n - 1);
+  const tabEls = TABS.map((s, i) => {
+    const d = document.createElement('div'); d.className = 'tab'; d.textContent = s; d.style.width = tw[i] + 'px';
+    $('L_tabs').appendChild(d); return d;
+  });
+  for (let i = 0; i < 5; i++) $('L_dots').insertAdjacentHTML('beforeend', `<div class="dot" style="left:${-11 + (i - 2) * 44}px;top:141px"></div>`);
+  const dotEls = [...$('L_dots').children];
+
+  /* ---- the one shape: size, radius, colour per state ---- */
+  const STATES = [ // [t, w, h, r, colour]
+    [1.5, 820, 540, 28, WHITE],
+    [4.0, 640, 420, 44, INK],
+    [8.0, 1040, 300, 40, WHITE],
+    ...TAB_T.map((t, i) => [t, barW(i + 1), 84, 42, WHITE]),
+    [16.0, 900, 560, 36, WHITE],
+    [20.0, 480, 128, 64, INK],
+  ];
+  const shW = track(560, STATES.map(s => [s[0], s[1]]));
+  const shH = track(92, STATES.filter(s => s[2] !== undefined).map(s => [s[0], s[2]]));
+  const shR = track(46, STATES.map(s => [s[0], s[3]]));
+  const shC = ctrack(WHITE, [...STATES.map(s => [s[0], s[4]]).filter((s, i, a) => i === 0 || s[1] !== a[i - 1][1]),
+                             [21.5, '#2C2D30']]);           // hover on the final button
+  const shY = track(-330, [[0.0, 0, 13, 0.9]]);              // notification slides in from above
+  const impact = track(0, [[2.0, -0.025, 70, 1], [2.08, 0, 22, 1]]);  // stamp lands
+
+  /* ---- camera: spring the log of the zoom ---- */
+  const L = Math.log;
+  const camZ = track(L(2.0), [[1.5, L(1.42)], [2.5, L(1.58)], [4.0, L(1.62)], [8.0, L(1.45)], [12.0, L(2.1)],
+                              [13.0, L(1.75)], [14.0, L(1.5)], [16.0, L(1.4)], [20.0, L(2.0)], [21.25, L(3.7), 3.0, 1]], 11, 0.95);
+  const camX = track(0, [[2.5, 55], [4.0, 0]], 11, 0.95);
+  const camY = track(0, [[2.5, 40], [4.0, 0]], 11, 0.95);
+
+  /* ---- cursor ---- */
+  const KNOB0 = -460 + 0.008 * 920;
+  const tabX = i => -barW(5) / 2 + off[i] + tw[i] / 2;
+  const cur = path([
+    [0, 520, 380], [0.5, 520, 380], [1.1, 190, 14], [1.6, 190, 14],          // click the notification
+    [2.4, 330, 222], [3.4, 330, 222], [3.7, 250, 140], [3.95, 250, 140],     // click the stamp -> counter
+    [4.6, 270, 168], [7.4, 270, 168], [7.7, 210, 120], [7.95, 210, 120],     // click the counter -> meter
+    [8.95, KNOB0, 62], [9.0, KNOB0, 62], [10.3, 210, 62, true], [10.5, 210, 62], // drag the knob
+    [11.3, 210, 62], [11.65, 300, -10], [11.95, 300, -10],                   // click the meter -> tabs
+    [12.5, 300, 150], [14.6, 300, 150], [14.95, tabX(2), 8], [15.2, tabX(2), 8],
+    [15.45, tabX(4), 8], [15.7, tabX(4), 8],                                 // click tabs, last one folds
+    [16.5, 260, 150], [17.9, 250, 120], [19.85, 250, 120],                   // hover the bar, click -> button
+    [21.0, 300, 140], [21.5, 130, 20], [24, 130, 20],                        // onto the button
+  ]);
+  const P = press([[1.25, 1.375], [3.75, 3.875], [7.75, 7.875], [9.0, 10.5], [11.75, 11.875],
+                   [15.0, 15.125], [15.5, 15.625], [19.75, 19.875]]);
+  const PS = press([[1.25, 1.375], [3.75, 3.875], [7.75, 7.875], [11.75, 11.875], [19.75, 19.875]]); // presses on the shape body
+
+  /* ---- content layers ---- */
+  const V = {
+    L_pill: vis([[null, 1.5]], 1), L_card: vis([[1.56, 4.0]]),
+    L_n0: vis([[4.06, 4.5]]), L_n1: vis([[4.55, 5.0]]), L_n2: vis([[5.05, 5.5]]), L_n3: vis([[5.55, 6.0]]),
+    L_n4: vis([[6.05, 6.5]]), L_n5: vis([[6.56, 8.0]]), L_clabel: vis([[4.1, 8.0]]), L_dots: vis([[7.0, 8.0]]),
+    L_meter: vis([[8.06, 12.0]]), L_msub: vis([[11.0, 12.0]]),
+    L_tabs: vis([[12.0, 16.0]]), L_chart: vis([[16.06, 20.0]]), L_btn: vis([[20.06, null]]),
+  };
+  const stampV = track(0, [[2.0, 1, 60, 1]]), stampS = track(1.7, [[2.0, 1, 38, 0.9]]);
+  const dim = track(0, [[3.0, 1, 14, 1]]);
+  const dotFill = track(0, [[7.5, 1, 30, 1]]);
+  const tabV = TAB_T.map(t => vis([[t + 0.05, 16.0]]));
+  const JUMPS = [[12.5, 1], [13.0, 2], [13.5, 3], [14.0, 4], [15.0, 2], [15.5, 4]];
+  const FAST = [30, 0.86], SLOW = [13, 1];
+  let prev = 0; const kL = [], kR = [];
+  for (const [t, j] of JUMPS) {               // leading edge on the fast spring, trailing edge on the slow one
+    const right = j > prev;
+    kL.push([t, off[j], ...(right ? SLOW : FAST)]); kR.push([t, off[j] + tw[j], ...(right ? FAST : SLOW)]); prev = j;
+  }
+  const indL = track(off[0], kL), indR = track(off[0] + tw[0], kR);
+  const toastV = vis([[14.5, 15.9]]), toastY = track(-250, [[14.5, -150, 16, 0.9]]);
+  const lineV = track(0, [[16.5, 1, 12, 1]]), gridV = track(0, [[16.65, 1, 12, 1]]);
+  const barP = track(0, [[17.0, 0.44, 6.5, 1]]);
+  const tipV = vis([[18.5, 19.75]]);
+  const VBASE = 0.008, DRAG_A = 9.0, DRAG_B = 10.5;
+  const meterV = t => {
+    if (t < DRAG_A) return VBASE;
+    if (t < DRAG_B) return clamp((cur(t).x + 460) / 920, VBASE, 1);   // direct manipulation
+    const vr = clamp((cur(DRAG_B).x + 460) / 920, VBASE, 1);
+    return Math.max(0.003, VBASE + (vr - VBASE) * (1 - S(t - DRAG_B, 12, 0.9)));
+  };
+  const knobHeld = press([[DRAG_A, DRAG_B]]);
+
+  seekImpl = t => {
+    const z = Math.exp(camZ(t)), cx = camX(t), cy = camY(t);
+    $('cam').style.transform = `scale(${fx(z)}) translate(${fx(-cx)}px, ${fx(-cy)}px)`;
+    const w = shW(t), h = shH(t), sh = $('shape');
+    sh.style.width = fx(w) + 'px'; sh.style.height = fx(h) + 'px';
+    sh.style.left = fx(-w / 2) + 'px'; sh.style.top = fx(-h / 2 + shY(t)) + 'px';
+    sh.style.borderRadius = fx(Math.min(shR(t), w / 2, h / 2)) + 'px';
+    sh.style.background = shC(t);
+    sh.style.transform = `scale(${fx(1 - 0.03 * PS(t) + impact(t))})`;
+
+    for (const id in V) applyLayer($(id), V[id](t));
+    // card
+    const st = $('stamp');
+    st.style.opacity = fx(clamp(stampV(t)));
+    st.style.transform = `translate(-50%, -50%) rotate(-7deg) scale(${fx(stampS(t))})`;
+    document.querySelectorAll('#L_card .row').forEach(r => { r.style.opacity = fx(1 - 0.55 * dim(t)); });
+    // counter dots
+    dotEls.forEach((d, i) => { d.style.background = i === 2 ? `rgba(255,255,255,${fx(dotFill(t))})` : 'transparent'; });
+    // meter
+    const mv = meterV(t), fw = Math.max(10, mv * 920);
+    $('mfill').style.width = fx(fw) + 'px';
+    $('mknob').style.left = fx(-460 + fw - 22) + 'px';
+    $('mknob').style.transform = `scale(${fx(1 + 0.14 * knobHeld(t))})`;
+    // tabs
+    const left = -w / 2, l = indL(t), r = indR(t);
+    $('ind').style.left = fx(left + l) + 'px'; $('ind').style.width = fx(r - l) + 'px';
+    tabEls.forEach((e, i) => {
+      const v = clamp(tabV[i](t));
+      e.style.left = fx(left + off[i]) + 'px';
+      e.style.opacity = fx(v);
+      e.style.filter = v < 0.995 ? `blur(${fx((1 - v) * 10)}px)` : 'none';
+      const cover = clamp((Math.min(r, off[i] + tw[i]) - Math.max(l, off[i])) / tw[i]);
+      e.style.color = mix(INK, WHITE, cover);
+    });
+    const tv = clamp(toastV(t)), toast = $('toast');
+    toast.style.visibility = tv < 0.003 ? 'hidden' : 'visible';
+    toast.style.opacity = fx(tv); toast.style.filter = tv < 0.995 ? `blur(${fx((1 - tv) * 10)}px)` : 'none';
+    toast.style.transform = `translate(-50%, ${fx(toastY(t) - 32)}px)`;
+    // chart
+    const p = barP(t);
+    $('pct').textContent = Math.round(p * 100) + '%';
+    $('cfill').style.height = fx(p * 400) + 'px'; $('cfill').style.top = fx(200 - p * 400) + 'px';
+    $('base').style.transform = `scaleX(${fx(clamp(lineV(t)))})`;
+    $('grid').style.transform = `scaleX(${fx(clamp(gridV(t)))})`;
+    $('gridl').style.opacity = fx(clamp(gridV(t)));
+    const tp = clamp(tipV(t)), tip = $('tip');
+    tip.style.visibility = tp < 0.003 ? 'hidden' : 'visible';
+    tip.style.opacity = fx(tp); tip.style.filter = tp < 0.995 ? `blur(${fx((1 - tp) * 8)}px)` : 'none';
+    tip.style.left = '230px'; tip.style.top = '-30px';
+    tip.style.transform = `translate(-50%, ${fx(-50 + (1 - tp) * 12)}%)`;
+    // cursor (scene coords -> screen)
+    const c = cur(t);
+    const sx = 960 + z * (c.x - cx), sy = 540 + z * (c.y - cy);
+    $('cursor').style.transform = `translate(${fx(sx - 3.4)}px, ${fx(sy - 3.4)}px) scale(${fx(1 - 0.12 * P(t))})`;
+  };
+}
+
+window.READY = document.fonts.ready
+  .then(() => Promise.all(['500 26px Geist', '600 40px Geist', '800 60px Geist', '500 150px Newsreader', 'italic 400 150px Newsreader']
+    .map(f => document.fonts.load(f))))
+  .then(() => { build(); window.seek(0); return true; });
+</script>
+</body>
+</html>

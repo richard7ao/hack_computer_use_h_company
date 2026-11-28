@@ -370,6 +370,7 @@ ${facts.member_name}`;
     evidence: at >= 1 ? real.evidence || evidence : [],
     letter: at >= 1 ? real.letter || letter : null,
     confirmation: at >= 2 ? real.confirmation || "APL-332116" : null,
+    agent_seconds: at >= 2 ? real.agent_seconds || 0 : 0,
     appeal_status: at === 2 ? "Received, under review" : at === 3 ? "Overturned - claim approved" : null,
   };
 }
