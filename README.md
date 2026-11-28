@@ -43,7 +43,7 @@ cp .env.example .env        # HAI_API_KEY, PORTAL_PASSWORD, REVIEWER_KEY, PORTAL
 uv run --env-file .env uvicorn portal.app:app --port 8701          # simulated insurer portal
 cloudflared tunnel --url http://127.0.0.1:8701                       # H's browser runs in H's cloud: put the URL in PORTAL_URL
 uv run --env-file .env uvicorn agent.server:app --port 8702          # Overturn dashboard: http://127.0.0.1:8702
-uv run pytest                                                        # 21 tests
+uv run pytest                                                        # 35 tests
 ```
 
 `http://127.0.0.1:8702/?mock=review` replays a captured real run without calling the API.
@@ -55,7 +55,7 @@ uv run pytest                                                        # 21 tests
 | `agent/steps.py` | One `hai-agents` session per step (`h/web-surfer-pro`), each with a Pydantic `answer_schema`, so every step returns typed, validated data. |
 | `agent/letter.py` | Evidence matching (a criterion is claimed only if the record supports every concept it requires) and the letter. |
 | `agent/server.py` | Orchestrator and dashboard API: run locking, one approval files once, filed-letter verification, portal preflight. |
-| `agent/dashboard.html` | The customer's view: live agent links, review grid with citations, the letter as a document, approve gate, result. |
+| `agent/dashboard.html` | The customer's view: a journey bar, the agent's live screen (latest H screenshot, URL, cursor), review grid with citations, the letter as a document, approve gate, result. |
 | `portal/app.py` | Simulated insurer portal: login, claims, denial letter, appeal form gated by a one-time filing code. |
 | `video/` | The 60 s demo: motion-graphics problem section, real agent screenshots pulled from the H API, ElevenLabs voice-over. |
 

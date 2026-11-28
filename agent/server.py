@@ -3,6 +3,7 @@
 import copy
 import json
 import os
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import time
@@ -13,10 +14,10 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from agent import steps
+from agent import screens, steps
 from agent.letter import draft_letter, match_evidence
 
 STEP_NAMES = {
@@ -174,6 +175,62 @@ def mock_run() -> FileResponse:
     if not path.exists():
         raise HTTPException(404, "No captured run")
     return FileResponse(path)
+
+
+MOCK_FRAMES = Path(__file__).resolve().parent.parent / "video" / "out" / "frames"
+
+
+@app.get("/mock_frames/{folder}/{file}")
+def mock_frame(folder: str, file: str) -> FileResponse:
+    """Screenshots captured from a real run, for ?mock= design review. Strict names: no paths, PNG only."""
+    path = MOCK_FRAMES / folder / file
+    if not (re.fullmatch(r"[a-z_]{1,32}", folder) and re.fullmatch(r"\d{3}\.png", file) and path.is_file()):
+        raise HTTPException(404, "No such frame")
+    return FileResponse(path, media_type="image/png")
+
+
+# session id -> (observation count, meta, png bytes, raw events): an unchanged session is never downloaded twice
+screen_cache: dict[str, tuple[int, dict[str, Any], bytes | None, list[dict]]] = {}
+
+
+def latest_screen(key: str, with_image: bool) -> tuple[dict[str, Any], bytes | None]:
+    """Latest screenshot an H step's agent saw. Network calls happen outside the state lock."""
+    if key not in STEP_NAMES and key not in CLAIM_STEP_NAMES:
+        raise HTTPException(404, "Unknown step")
+    with lock:
+        session = state["steps"][key]["session"]
+    if not session:
+        raise HTTPException(404, "This step has no agent session yet")
+    count, meta, png, known = screen_cache.get(session, (0, {}, None, []))
+    try:
+        evts = screens.events(session, known, timeout=10)
+        obs = screens.observations(evts)
+        if not obs:
+            raise HTTPException(404, "The agent has not taken a screenshot yet")
+        if len(obs) != count:
+            last = obs[-1]
+            meta = {"url": last["url"], "title": last["title"], "cursor": last["cursor"],
+                    "viewport": last["viewport"], "n": len(obs) - 1}
+            png = None
+        if with_image and png is None:
+            png = screens.get(obs[-1]["image"], timeout=15)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, f"Could not load the agent's screen from H ({type(exc).__name__})")
+    screen_cache[session] = (len(obs), meta, png, evts)
+    return meta, png
+
+
+@app.get("/api/screen/{step_key}/meta")
+def screen_meta(step_key: str) -> dict[str, Any]:
+    return latest_screen(step_key, with_image=False)[0]
+
+
+@app.get("/api/screen/{step_key}")
+def screen(step_key: str) -> Response:
+    _, png = latest_screen(step_key, with_image=True)
+    return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/state")

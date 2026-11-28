@@ -10,7 +10,7 @@
 <style>
 :root{
   --paper:#f6f5f2; --page:#fff; --ink:#1a1a19; --ink-2:#45443f; --ink-3:#66655f;
-  --line:#e3e1dc; --line-2:#d3d0c9; --accent:#1f5a47; --accent-bg:#e9f0ec; --bad:#b42318;
+  --line:#e3e1dc; --line-2:#d3d0c9; --accent:#1f5c46; --accent-bg:#e9f0ec; --bad:#b42318;
   --serif:"Newsreader",Georgia,"Times New Roman",serif;
   --sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   --ease:cubic-bezier(.2,.7,.2,1);
@@ -79,8 +79,8 @@ dl.kv dt{color:var(--ink-3)}
 dl.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .rail h2{font:500 17px/1.3 var(--serif);margin:22px 0 10px}
 ol.steps{list-style:none;margin:0;padding:0}
-.step{display:grid;grid-template-columns:22px 1fr;gap:12px;padding:10px 0;position:relative}
-.step:not(:last-child)::after{content:"";position:absolute;left:10.5px;top:36px;bottom:-6px;width:1px;background:var(--line-2)}
+.step{display:grid;grid-template-columns:22px 1fr;gap:12px;padding:6px 0;position:relative}
+.step:not(:last-child)::after{content:"";position:absolute;left:10.5px;top:32px;bottom:-2px;width:1px;background:var(--line-2)}
 .mk{width:22px;height:22px;border-radius:50%;border:1px solid var(--line-2);background:var(--page);display:grid;place-items:center;margin-top:1px}
 .mk svg{width:12px;height:12px}
 .step[data-s="done"] .mk{background:var(--ink);border-color:var(--ink)}
@@ -88,32 +88,87 @@ ol.steps{list-style:none;margin:0;padding:0}
 .step[data-s="you"] .mk{border:2px solid var(--ink)}
 .step[data-s="failed"] .mk{background:var(--bad);border-color:var(--bad)}
 @keyframes spin{to{transform:rotate(360deg)}}
-.step .nm{font-size:14.5px;line-height:1.35}
+.step .nm{font-size:14px;line-height:1.35}
 .step[data-s="waiting"] .nm{color:var(--ink-3)}
 .step .st{font-size:13px;color:var(--ink-3);margin-top:2px}
 .step .watch{display:inline-block;font-size:13px;font-weight:500;margin-top:4px;text-underline-offset:3px}
 .err{color:var(--bad);font-size:13px;margin-top:4px;overflow-wrap:anywhere}
 
-/* live agent card */
-.live{position:relative;display:block;text-decoration:none;border-radius:14px;padding:3px;
-  background:linear-gradient(135deg,#e7e5df,#f3f2ee 40%,#dfddd6);isolation:isolate;overflow:hidden}
-.live::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.55;
-  background-image:linear-gradient(var(--line-2) 1px,transparent 1px),linear-gradient(90deg,var(--line-2) 1px,transparent 1px);
-  background-size:28px 28px;-webkit-mask-image:radial-gradient(80% 90% at 85% 10%,#000,transparent 75%);mask-image:radial-gradient(80% 90% at 85% 10%,#000,transparent 75%)}
-.live-in{border-radius:11px;padding:24px 26px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  border:1px solid rgba(255,255,255,.9);box-shadow:0 18px 40px -28px rgba(26,26,25,.35)}
-.live-top{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:var(--ink-2)}
-.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:8px;vertical-align:1px;animation:pulse 2s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.3}}
-.elapsed{font-variant-numeric:tabular-nums;color:var(--ink-3)}
-.live h2{font:400 30px/1.2 var(--serif);letter-spacing:-.01em;margin:14px 0 8px}
-.live p{color:var(--ink-2);font-size:15.5px;max-width:58ch}
-.live-cta{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:20px}
-.live-cta .btn{display:inline-flex;align-items:center;gap:10px}
-.live-cta .btn svg{width:15px;height:15px}
-.live-cta small{font-size:13px;color:var(--ink-3)}
-a.live:hover .live-in{background:rgba(255,255,255,.86)}
-a.live:hover .btn{background:#33332f}
+/* journey: the primary progress view */
+.journey{grid-column:1/-1;background:var(--page);border:1px solid var(--line);border-radius:12px;padding:34px 28px 18px}
+ol.jr{list-style:none;margin:0;padding:0;display:flex;align-items:flex-start}
+.jn{width:104px;flex:none;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.jline{flex:1 1 12px;min-width:12px;height:2px;margin-top:21px;background:var(--line);border-radius:1px}
+.jline.on{background:var(--accent)}
+.jdot{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid var(--line-2);background:var(--page);color:var(--ink-3);display:grid;place-items:center;flex:none}
+.jdot svg{width:22px;height:22px}
+.jdot .jb{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:var(--accent);border:2px solid var(--page);display:none;place-items:center}
+.jdot .jb svg{width:10px;height:10px}
+[data-s="done"]>.jdot{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+[data-s="done"]>.jdot .jb{display:grid}
+[data-s="live"]>.jdot,[data-s="you"]>.jdot{border-color:var(--ink);color:var(--ink)}
+[data-s="live"]>.jdot::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid transparent;border-top-color:var(--accent);border-right-color:var(--accent);animation:spin 1.6s linear infinite}
+[data-s="you"]>.jdot{background:var(--ink);color:#fff}
+[data-s="failed"]>.jdot{border-color:var(--bad);color:var(--bad);background:#fdf0ee}
+[data-s="failed"]>.jdot .jb{display:grid;background:var(--bad)}
+[data-s="pending"]>.jdot{border-color:var(--ink-3);color:var(--ink-2);border-style:dashed}
+.jl{font-size:14px;font-weight:500;line-height:1.25;color:var(--ink)}
+.js{font-size:12px;color:var(--ink-3);line-height:1.3}
+[data-s="waiting"] .jl{color:var(--ink-3);font-weight:400}
+[data-s="live"] .js,[data-s="done"] .js{color:var(--accent)}
+[data-s="you"] .js{color:var(--ink);font-weight:500}
+[data-s="failed"] .js{color:var(--bad)}
+.jlanes{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;margin-top:-26px;padding:0 4px 0 18px}
+.jlanes::before,.jlanes::after{content:"";position:absolute;top:22px;bottom:22px;width:10px;border:2px solid var(--line);border-right:0;border-radius:6px 0 0 6px;left:0}
+.jlanes::after{left:auto;right:-10px;border:2px solid var(--line);border-left:0;border-radius:0 6px 6px 0}
+.jlanes.on::before{border-color:var(--accent)}
+.jlanes.out::after{border-color:var(--accent)}
+.jlane{display:flex;align-items:center;gap:10px;text-align:left}
+.jlane .jl,.jlane .js{display:block}
+.jnow{display:none}
+
+/* hero: the agent's own screen */
+.hero{grid-column:1/-1}
+.hero:empty{display:none}
+.screens{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:stretch}
+.screens.two{grid-template-columns:1fr 1fr}
+.bw{background:var(--page);border:1px solid var(--line-2);border-radius:12px;overflow:hidden;box-shadow:0 1px 0 rgba(26,26,25,.03),0 28px 56px -40px rgba(26,26,25,.4);margin:0;min-width:0}
+.chrome{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#f1f0ec;border-bottom:1px solid var(--line)}
+.dots{display:flex;gap:6px;flex:none}.dots i{width:10px;height:10px;border-radius:50%;background:#d6d3cc}
+.addr{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:var(--page);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:13px;color:var(--ink-2)}
+.addr svg{width:13px;height:13px;flex:none;color:var(--ink-3)}
+.addr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{flex:none;display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:var(--accent)}
+.tag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);animation:blink 2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.vp{position:relative;height:clamp(300px,calc(100vh - 500px),620px);overflow:hidden;background:#fbfaf8}
+.vp img{position:absolute;left:0;top:0;width:100%;max-width:none;height:auto;display:block;transition:transform .7s var(--ease)}
+.vp .cur{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:rgba(31,92,70,.22);border:2px solid var(--accent);
+  box-shadow:0 0 0 4px rgba(255,255,255,.7);transition:transform .7s var(--ease),opacity .3s;opacity:0;pointer-events:none}
+.vp .cur.on{opacity:1}
+.vp .empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--ink-3);font-size:15px}
+.vp .empty b{display:block;font:400 22px/1.3 var(--serif);color:var(--ink-2);margin-bottom:6px}
+.bw figcaption{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line);font-size:14px}
+.bw figcaption b{font-weight:500}
+.bw figcaption .lane-n{color:var(--ink-3)}
+.elapsed{font-variant-numeric:tabular-nums;color:var(--ink-3);font-size:14px}
+.replay{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:500;text-underline-offset:3px}
+.replay svg{width:14px;height:14px}
+.bw figcaption .replay{margin-left:auto}
+.side{display:flex;flex-direction:column;gap:14px;padding:6px 0}
+.side .tag{margin-bottom:2px}
+.side h2{font:400 30px/1.15 var(--serif);letter-spacing:-.01em}
+.side p{color:var(--ink-2);font-size:15.5px}
+.side dl{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+.side dt{color:var(--ink-3)}.side dd{margin:0;overflow-wrap:anywhere}
+.side .replay{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+.bw.idle .vp{height:220px}
+.turn{display:grid;grid-template-columns:auto 1fr auto;gap:24px;align-items:center;background:var(--page);border:1px solid var(--ink);border-radius:12px;padding:24px 28px}
+.turn .ic{width:52px;height:52px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}
+.turn .ic svg{width:26px;height:26px}
+.turn h2{font:400 28px/1.2 var(--serif);letter-spacing:-.01em}
+.turn p{color:var(--ink-2);font-size:15.5px;margin-top:4px;max-width:70ch}
+.turn .btn{text-decoration:none;white-space:nowrap}
 
 /* denial */
 .denial dl.kv{margin-top:16px;grid-template-columns:150px 1fr;font-size:14.5px}
@@ -136,7 +191,22 @@ table.rg{width:100%;border-collapse:collapse;margin-top:18px;font-size:14.5px}
 .ref{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border:1px solid var(--line-2);border-radius:5px;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink-2);background:var(--page)}
 .met{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-weight:500;font-size:14px}
 .met svg{width:14px;height:14px}
+/* evidence cards: criterion and record, joined by the check that links them */
+.ev{display:flex;flex-direction:column;gap:14px;margin-top:18px}
+.evc{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr);border:1px solid var(--line);border-radius:10px;background:#fcfbf9;transition:background .25s var(--ease),border-color .25s}
+.evc.hl,.evc:target{border-color:var(--accent);background:var(--accent-bg)}
+.evc>div{padding:16px 18px}
+.evc .who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-3);margin-bottom:6px}
+.evc .c p{font:400 17px/1.45 var(--serif);color:var(--ink)}
+.evc .r p{font-size:15px;line-height:1.5;color:var(--ink);font-weight:500}
+.evc .link{position:relative;padding:0;display:grid;place-items:center}
+.evc .link::before{content:"";position:absolute;top:50%;left:0;right:0;height:2px;background:var(--accent)}
+.evc .link span{position:relative;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}
+.evc .link svg{width:16px;height:16px}
+.evc .r{border-left:1px dashed var(--line-2)}
 details.others{margin-top:14px}
+.reason-more{margin-top:12px}
+.reason-more p{margin-top:8px;font-size:14.5px;color:var(--ink-2);max-width:72ch}
 details.others summary{cursor:pointer;font-size:14px;color:var(--ink-2);padding:6px 0;list-style:none;display:flex;align-items:center;gap:8px}
 details.others summary::-webkit-details-marker{display:none}
 details.others summary::before{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .2s var(--ease)}
@@ -146,7 +216,7 @@ details.others li{padding:3px 0}
 .pending{color:var(--ink-3);font-size:14.5px;margin-top:12px}
 
 /* appeal status */
-.filed{display:grid;grid-template-columns:auto 1fr;gap:16px 40px;align-items:end}
+.filed{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:16px 72px;align-items:end}
 .filed .lab{margin-bottom:4px}
 .filed .lab{font-size:13px;color:var(--ink-3)}
 .conf{font:400 34px/1.1 var(--serif);font-variant-numeric:tabular-nums;letter-spacing:.01em}
@@ -194,7 +264,6 @@ textarea#letter:focus{outline:none;border-color:var(--ink-3);background:var(--pa
 .cf input:disabled{background:#faf9f7;color:var(--ink-2)}
 .claim-out{margin-top:14px;font-size:14.5px;color:var(--ink-2)}
 .claim-out .conf{display:block;margin-top:4px}
-.live h2.small{font-size:24px;margin:8px 0 6px}
 @media (min-width:1361px){
   #letterSec{position:sticky;top:90px}
   .page{max-height:calc(100vh - 440px);overflow:auto;scrollbar-width:thin}
@@ -205,22 +274,47 @@ footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;col
 @media (max-width:1360px){
   .main{grid-template-columns:1fr}
   .app{grid-template-columns:250px minmax(0,1fr);column-gap:36px}
+  .screens{grid-template-columns:minmax(0,1fr) 280px}
 }
+@media (max-width:1100px){
+  .app{grid-template-columns:1fr;grid-template-areas:"head" "main" "rail"}
+  .rail{position:static}
+}
+@media (max-width:900px){
+  .jn{width:auto;flex:none}
+  .jn .jl,.jn .js,.jlane>span:last-child{display:none}
+  .jdot{width:38px;height:38px}.jdot svg{width:19px;height:19px}
+  .jline{margin-top:18px}
+  .jlanes{margin-top:-23px;padding:0 0 0 12px;gap:8px}
+  .jlanes::before,.jlanes::after{top:19px;bottom:19px;width:7px}.jlanes::after{right:-7px}
+  .journey{padding:30px 16px 14px}
+  .jnow{display:block;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2)}
+  .jnow b{font-weight:500;color:var(--ink)}
+  .screens,.screens.two{grid-template-columns:1fr;gap:16px}
+  .vp{height:300px}
+  .side{padding:0}
+  .side h2{font-size:24px}
+  .turn{grid-template-columns:1fr;gap:14px;padding:20px 18px}
+  .turn .ic{width:44px;height:44px}
+  .turn h2{font-size:24px}
+  .evc{grid-template-columns:1fr}
+  .evc .link{height:34px}
+  .evc .link::before{top:0;bottom:0;left:50%;right:auto;width:2px;height:auto}
+  .evc .r{border-left:0;border-top:1px dashed var(--line-2)}
+}
+@media (max-width:420px){ .jdot{width:34px;height:34px} .jdot svg{width:17px;height:17px} .jline{margin-top:16px} .jlanes{margin-top:-21px} .jlanes::before,.jlanes::after{top:17px;bottom:17px} }
 @media (max-width:860px){
   .top{padding:12px 16px;gap:12px;flex-wrap:wrap}
   .case{order:3;width:100%;font-size:13px;gap:12px;flex-wrap:wrap}
   .case span+span{padding-left:0;border-left:0}
   .top .btn{margin-left:auto;padding:10px 14px}
-  .app{grid-template-columns:1fr;grid-template-areas:"head" "main" "rail";padding:24px 16px;row-gap:24px}
-  .rail{position:static}
+  .app{padding:24px 16px;row-gap:24px}
   .head h1{font-size:32px}
   .head.win h1{font-size:34px}
   .head.win{column-gap:16px}
   .seal{width:48px;height:48px}
   .lede{font-size:16px}
   .panel{padding:20px 18px}
-  .live-in{padding:20px 18px}
-  .live h2{font-size:25px}
   .denial dl.kv{grid-template-columns:1fr;gap:2px}
   .denial dl.kv dd{margin-bottom:8px}
   .rg thead{display:none}
@@ -254,20 +348,21 @@ footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;col
   <div class="head" id="head"></div>
 
   <main class="main">
+    <nav class="journey" id="journey" aria-label="Appeal progress"></nav>
+    <div class="hero" id="live" aria-live="polite"></div>
+    <section class="panel hidden hero" id="filedPanel" aria-labelledby="filed-h">
+      <h2 id="filed-h">Appeal status</h2>
+      <div class="filed" style="margin-top:16px">
+        <div><div class="lab">Confirmation number</div><div class="conf" id="conf"></div></div>
+        <div><div class="lab">Status</div><div class="astatus" id="astatus"></div></div>
+        <div><div class="lab">Denial to filed appeal</div><div class="astatus" id="took"></div></div>
+      </div>
+      <div class="filed-actions">
+        <button class="btn quiet" id="recheck" type="button">Check status again</button>
+        <button class="linkbtn" id="overturn" type="button" title="Demo only: plays the insurer's reviewer in the simulated portal">Reviewer decides (demo)</button>
+      </div>
+    </section>
     <div class="col">
-      <div id="live"></div>
-      <section class="panel hidden" id="filedPanel" aria-labelledby="filed-h">
-        <h2 id="filed-h">Appeal status</h2>
-        <div class="filed" style="margin-top:16px">
-          <div><div class="lab">Confirmation number</div><div class="conf" id="conf"></div></div>
-          <div><div class="lab">Status</div><div class="astatus" id="astatus"></div></div>
-          <div><div class="lab">Denial to filed appeal</div><div class="astatus" id="took"></div></div>
-        </div>
-        <div class="filed-actions">
-          <button class="btn quiet" id="recheck" type="button">Check status again</button>
-          <button class="linkbtn" id="overturn" type="button" title="Demo only: plays the insurer's reviewer in the simulated portal">Reviewer decides (demo)</button>
-        </div>
-      </section>
       <section class="panel denial hidden" id="denial" aria-labelledby="denial-h"></section>
       <section class="panel hidden" id="grid" aria-labelledby="grid-h"></section>
       <section class="panel" id="claimPanel" aria-labelledby="claim-h">
@@ -309,7 +404,7 @@ footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;col
     </section>
   </main>
 
-  <aside class="rail" id="rail" aria-label="Appeal progress"></aside>
+  <aside class="rail" id="rail" aria-label="Claim and step details"></aside>
 </div>
 <footer>Simulated claim. Not affiliated with Aetna. Built on H Agents API.</footer>
 
@@ -325,7 +420,30 @@ const DOING = {
   criteria: "Searching the public web for the insurer's own published coverage policy for this service.",
   draft: "Matching your medical records to each criterion in the policy, then drafting the appeal.",
   file: "Submitting your approved letter in the insurer's portal.",
+  rules: "Finding the insurer's published appeal rules: how to submit, the deadline, and the right to an external review.",
   status: "Checking the appeal in the portal until the insurer posts a decision.",
+  claim_submit: "Filling in and sending your approved claim in the insurer's portal.",
+};
+const H_KEYS = ["read", "criteria", "rules", "file", "status", "claim_submit"];  // steps an H agent drives in a browser
+const LANE = { criteria: "Aetna coverage policy", rules: "Aetna appeal rules" };
+const SVG = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const JI = {  // journey icons: one line set, one stroke width
+  inbox: SVG('<path d="M3 13.5L5.6 6h12.8L21 13.5V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13.5h5l1.5 2.5h5l1.5-2.5h5"/>'),
+  portal: SVG('<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 8.5h18M7 12.5h6M7 15.5h4"/>'),
+  policy: SVG('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 15.5h5"/>'),
+  rules: SVG('<path d="M12 4v15M8 19.5h8M5 7.5h14"/><path d="M5 7.5l-2.5 6a2.6 2.6 0 0 0 5 0zM19 7.5l-2.5 6a2.6 2.6 0 0 0 5 0z"/>'),
+  letter: SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
+  you: SVG('<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M15.5 11.5l2 2 4-4"/>'),
+  filed: SVG('<path d="M21 3L10 14"/><path d="M21 3l-6.5 18-4.5-7-7-4.5z"/>'),
+  won: SVG('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
+  lock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
+};
+// mock only: real screenshots from a captured run in video/out/frames, [frame, page URL, cursor]
+const PORTAL = "https://common-barbara-aid-dust.trycloudflare.com", CPB = "https://www.aetna.com/cpb/medical/data/200_299/0236.html";
+const MOCK_SCREENS = {
+  criteria: [["criteria/001", CPB, null], ["criteria/002", CPB, null]],  // no frames were captured for the rules step
+  status: [["status/001", PORTAL + "/", null], ["status/002", PORTAL + "/", [597, 228]], ["status/003", PORTAL + "/", [597, 301]],
+           ["status/004", PORTAL + "/claims", [219, 360]], ["status/005", PORTAL + "/appeals", [319, 132]]],
 };
 const ICON = {
   done: '<svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3l2.3 2.2 4.7-5"/></svg>',
@@ -437,7 +555,7 @@ const fit = ta => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight 
 // hovering a citation chip highlights its row in the review grid
 document.addEventListener("mouseover", e => {
   const c = e.target.closest && e.target.closest("a.cite");
-  document.querySelectorAll(".rg tr.hl").forEach(r => r.classList.remove("hl"));
+  document.querySelectorAll(".evc.hl").forEach(r => r.classList.remove("hl"));
   if (c) { const row = $("crit-" + c.dataset.ref); if (row) row.classList.add("hl"); }
 });
 
@@ -453,7 +571,7 @@ function cite(raw, cites) {
   let out = "", pos = 0;
   for (const [s, e, i] of hits) {
     if (s < pos) continue;
-    out += esc(raw.slice(pos, s)) + `<mark class="cited">${esc(raw.slice(s, e))}</mark><a class="cite" href="#crit-${i}" data-ref="${i}" aria-label="Citation ${i}, see criterion ${i} in the review grid">${i}</a>`;
+    out += esc(raw.slice(pos, s)) + `<mark class="cited">${esc(raw.slice(s, e))}</mark><a class="cite" href="#crit-${i}" data-ref="${i}" aria-label="Citation ${i}, see criterion ${i} in the evidence">${i}</a>`;
     pos = e;
   }
   return out + esc(raw.slice(pos));
@@ -501,21 +619,24 @@ function render(s) {
     + `<h1>${esc(c.h)}</h1><p class="lede">${esc(c.l)}</p><p class="notice" id="notice" role="status"></p>`);
   setHTML($("case"), f ? `<span>Claim <b>${esc(f.claim_id)}</b></span><span>${esc(f.member_name)}</span><span>${esc(f.plan)}</span>` : "");
 
-  // live agent card: current running step, linked to its H live view
-  const cur = ORDER.find(k => steps[k].status === "running");
-  let live = "";
-  if (cur === "approve") {
-    live = `<a class="live" href="#letter-h"><div class="live-in"><div class="live-top"><span>The agent is waiting for you</span></div>
-      <h2 class="small">Review and approve the appeal</h2><p>The agent has paused. Read the letter and its citations, then approve it to file.</p>
-      <div class="live-cta"><span class="btn">Go to the letter</span></div></div></a>`;
-  } else if (cur) {
-    const st = steps[cur], url = st.view ? safeUrl(st.view) : null;
-    const inner = `<div class="live-in"><div class="live-top"><span><span class="pulse" aria-hidden="true"></span>Agent working now</span><span class="elapsed" data-since="${cur}"></span></div>
-      <h2>${esc(st.name)}</h2><p>${esc(DOING[cur] || "")}</p>
-      ${url ? `<div class="live-cta"><span class="btn">Watch the agent live ${ICON.out}</span><small>Opens the agent's browser in a new tab</small></div>` : ""}</div>`;
-    live = url ? `<a class="live" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Watch the agent live: ${esc(st.name)}">${inner}</a>` : `<div class="live">${inner}</div>`;
+  // journey + hero: the agent's own screen while an H step runs, otherwise what needs you
+  setHTML($("journey"), journeyHtml(s));
+  const running = heroKeys(steps);
+  let hero = "";
+  if (running.length) hero = screensHtml(running, steps);
+  else if (steps.approve.status === "running") {
+    const n = s.evidence.filter(e => e.met).length;
+    hero = `<div class="turn"><span class="ic">${JI.you}</span><div><h2>Your turn: review and approve the appeal</h2>
+      <p>The agent has paused. Your records meet ${n} of the policy's criteria. Read the letter and its citations, then approve it to file.</p></div>
+      <a class="btn" href="#letter-h">Go to the letter</a></div>`;
+  } else if (!ORDER.some(k => steps[k].status !== "waiting")) {
+    hero = `<figure class="bw idle"><div class="chrome"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="addr">${JI.lock}<span>The agent's browser</span></div></div>
+      <div class="vp"><div class="empty"><div><b>The agent's screen appears here</b>Click Fight this denial and watch it sign in, read the denial and find the policy, live.</div></div></div></figure>`;
   }
-  setHTML($("live"), live);
+  const fresh = $("live")._h !== hero;
+  setHTML($("live"), hero);
+  running.forEach(paintScreen);
+  if (fresh && running.length) pollScreens();
 
   // rail
   const stepsHtml = ORDER.map(k => {
@@ -546,10 +667,14 @@ function render(s) {
   // denial
   $("denial").classList.toggle("hidden", !f);
   $("denial").style.order = s.criteria ? 2 : 0; // once the policy is in, the review grid matters more than the denial
-  if (f) setHTML($("denial"), `<h2 id="denial-h">The denial</h2><p class="sub">Read by the agent from your insurer's portal</p>
+  if (f) {
+    const reason = String(f.denial_reason || ""), short = reason.split(/(?<=\.)\s/)[0];
+    setHTML($("denial"), `<h2 id="denial-h">The denial</h2><p class="sub">Read by the agent from your insurer's portal</p>
     <dl class="kv"><dt>Member</dt><dd>${esc(f.member_name)}</dd><dt>Plan</dt><dd>${esc(f.plan)}</dd>
-    <dt>Service</dt><dd>${esc(f.service)} (CPT ${esc(f.cpt_code)})</dd><dt>Reason</dt><dd>${esc(f.reason_code)}, ${esc(f.denial_reason)}</dd></dl>
-    ${f.criteria_cited ? `<p class="qlab">What the insurer says is missing</p><p class="quote">${esc(f.criteria_cited)}</p>` : ""}`);
+    <dt>Service</dt><dd>${esc(f.service)} (CPT ${esc(f.cpt_code)})</dd><dt>Reason</dt><dd>${esc(f.reason_code)}, ${esc(short)}</dd></dl>
+    ${f.criteria_cited ? `<p class="qlab">What the insurer says is missing</p><p class="quote">${esc(f.criteria_cited)}</p>` : ""}
+    ${short !== reason || f.policy_cited ? `<details class="others reason-more"><summary>Show full denial text</summary><p>${esc(reason)}</p>${f.policy_cited ? `<p>Policy cited: ${esc(f.policy_cited)}</p>` : ""}</details>` : ""}`);
+  }
 
   // review grid
   const met = s.evidence.filter(e => e.met), other = s.evidence.filter(e => !e.met);
@@ -560,9 +685,13 @@ function render(s) {
     const src = s.criteria;
     setHTML($("grid"), `<div class="grid-h"><h2 id="grid-h">Policy criteria against your records</h2><span class="count">${met.length} met · any one qualifies</span></div>
       <p class="sub">From <a href="${esc(safeUrl(src.source_url))}" target="_blank" rel="noopener">${esc(src.source_title)}</a></p>
-      ${met.length ? `<table class="rg"><thead><tr><th scope="col">Ref</th><th scope="col">Policy criterion</th><th scope="col">Your records</th><th scope="col">Result</th></tr></thead><tbody>
-      ${met.map((e, i) => `<tr id="crit-${i + 1}"><td><span class="ref">${i + 1}</span></td><td class="crit">${esc(e.criterion)}</td><td class="rec">${esc(e.evidence)}</td><td><span class="met">${ICON.check}Met</span></td></tr>`).join("")}
-      </tbody></table>` : `<p class="pending">None of the policy's criteria matched your records.</p>`}
+      ${met.length ? `<div class="ev">${met.map((e, i) => `<article class="evc" id="crit-${i + 1}" aria-label="Criterion ${i + 1}, met">
+        <div class="c"><div class="who"><span class="ref">${i + 1}</span>The policy requires</div><p>${esc(e.criterion)}</p></div>
+        <div class="link" aria-hidden="true"><span>${ICON.check}</span></div>
+        <div class="r"><div class="who">Your records show</div><p>${esc(e.evidence)}</p></div></article>`).join("")}</div>
+      <details class="others"><summary>Show the detailed criteria table</summary><table class="rg"><thead><tr><th scope="col">Ref</th><th scope="col">Policy criterion</th><th scope="col">Your records</th><th scope="col">Result</th></tr></thead><tbody>
+      ${met.map((e, i) => `<tr><td><span class="ref">${i + 1}</span></td><td class="crit">${esc(e.criterion)}</td><td class="rec">${esc(e.evidence)}</td><td><span class="met">${ICON.check}Met</span></td></tr>`).join("")}
+      </tbody></table></details>` : `<p class="pending">None of the policy's criteria matched your records.</p>`}
       ${other.length ? `<details class="others"><summary>${other.length} other ${other.length === 1 ? "criterion" : "criteria"} in the policy, not claimed</summary><ul>${other.map(e => `<li>${esc(e.criterion)}</li>`).join("")}</ul></details>` : ""}`);
   } else if (showGrid) {
     setHTML($("grid"), `<h2 id="grid-h">Policy criteria against your records</h2><p class="pending">Searching the public web for the insurer's published coverage policy.</p>`);
@@ -591,6 +720,112 @@ function render(s) {
   $("fight").disabled = ORDER.some(k => steps[k].status === "running") && steps.approve.status !== "running";
   tickTimers();
 }
+
+/* ---------- journey ---------- */
+const JLABEL = { waiting: "Not started", live: "Working", done: "Done", you: "Your turn", failed: "Failed" };
+const jstate = st => st === "running" ? "live" : st || "waiting";
+function journeyHtml(s) {
+  const st = k => (s.steps[k] || {}).status || "waiting";
+  // the read step covers the inbox then the portal: the agent's current page says which it is on
+  const read = st("read"), inPortal = !!scr.read && !/\/mail/.test(scr.read.url || "");
+  const inbox = read === "done" ? "done" : read === "running" ? (inPortal ? "done" : "live") : read === "failed" && !inPortal ? "failed" : "waiting";
+  const portal = read === "done" ? "done" : read === "running" && inPortal ? "live" : read === "failed" && inPortal ? "failed" : "waiting";
+  const win = isWin(s.appeal_status), result = win ? "done" : st("status") === "running" ? "live" : st("status") === "failed" ? "failed" : s.confirmation ? "pending" : "waiting";
+  const node = (icon, label, state, note) => `<li class="jn" data-s="${state}"${["live", "you"].includes(state) ? ' aria-current="step"' : ""}><span class="jdot">${JI[icon]}<span class="jb">${state === "failed" ? ICON.failed : ICON.done}</span></span>
+    <span class="jl">${label}</span><span class="js">${esc(note || JLABEL[state])}</span></li>`;
+  const line = on => `<li class="jline${on ? " on" : ""}" aria-hidden="true"></li>`;
+  const lane = k => { const ls = jstate(st(k)); return `<div class="jlane" data-s="${ls}"><span class="jdot">${JI[k === "criteria" ? "policy" : "rules"]}<span class="jb">${ls === "failed" ? ICON.failed : ICON.done}</span></span><span><span class="jl">${LANE[k]}</span><span class="js">${JLABEL[ls]}</span></span></div>`; };
+  const lanesDone = st("criteria") === "done" && st("rules") === "done";
+  const approve = st("approve") === "running" ? "you" : jstate(st("approve"));
+  const nodes = [
+    node("inbox", "Inbox", inbox), line(inbox === "done"),
+    node("portal", "Insurer portal", portal), line(portal === "done"),
+    `<li class="jlanes${portal === "done" ? " on" : ""}${lanesDone ? " out" : ""}">${lane("criteria")}${lane("rules")}</li>`, line(lanesDone),
+    node("letter", "Letter", jstate(st("draft"))), line(st("draft") === "done"),
+    node("you", "You approve", approve), line(approve === "done"),
+    node("filed", "Filed", jstate(st("file"))), line(st("file") === "done"),
+    node("won", "Overturned", result, result === "pending" ? s.appeal_status || "Awaiting decision" : null),
+  ];
+  const labels = { read: inPortal ? "Insurer portal" : "Inbox", criteria: LANE.criteria, rules: LANE.rules, draft: "Drafting the letter", file: "Filing the appeal", status: "Checking for a decision" };
+  const now = ORDER.filter(k => st(k) === "running").map(k => k === "approve" ? "Your turn to approve" : labels[k]);
+  return `<ol class="jr">${nodes.join("")}</ol><p class="jnow">${now.length ? `Now: <b>${esc(now.join(" and "))}</b>` : win ? "<b>Overturned.</b> The claim is approved." : s.confirmation ? `Filed. ${esc(s.appeal_status || "Awaiting decision")}` : "Not started"}</p>`;
+}
+
+/* ---------- the agent's screen ---------- */
+const scr = {};  // step key -> latest frame shown: {id, n, url, title, cursor, viewport, img}
+const heroKeys = steps => H_KEYS.filter(k => steps[k] && steps[k].status === "running");
+function screensHtml(keys, steps) {
+  const two = keys.length > 1;
+  const fig = k => {
+    const st = steps[k], view = st.view ? safeUrl(st.view) : null;
+    const replay = view ? `<a class="replay" href="${esc(view)}" target="_blank" rel="noopener">Watch full replay ${ICON.out}</a>` : "";
+    return `<figure class="bw" id="scr-${k}"><div class="chrome"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="addr">${JI.lock}<span class="u">Opening the browser</span></div><span class="tag">Live</span></div>
+      <div class="vp"><div class="empty"><div><b>Starting the agent's browser</b>Its screen appears here within a few seconds.</div></div><span class="cur" aria-hidden="true"></span></div>
+      ${two ? `<figcaption><b>${esc(LANE[k] || st.name)}</b><span class="lane-n">${esc(st.name)}</span><span class="elapsed" data-since="${k}"></span>${replay}</figcaption>` : ""}</figure>`;
+  };
+  if (two) return `<div class="screens two">${keys.map(fig).join("")}</div>`;
+  const k = keys[0], st = steps[k], view = st.view ? safeUrl(st.view) : null;
+  return `<div class="screens">${fig(k)}<div class="side"><span class="tag">The agent is using the browser now</span><h2>${esc(st.name)}</h2><p>${esc(DOING[k] || "")}</p>
+    <dl><dt>Time</dt><dd class="elapsed" data-since="${k}"></dd><dt>Page</dt><dd id="scr-title-${k}">Loading</dd></dl>
+    ${view ? `<a class="replay" href="${esc(view)}" target="_blank" rel="noopener">Watch full replay ${ICON.out}</a>` : ""}</div></div>`;
+}
+function paintScreen(k) {
+  const s = scr[k], fig = $("scr-" + k);
+  if (!s || !fig || s.id !== ((last && last.steps[k] || {}).session || "")) return;  // a frame from an earlier run never shows
+  const vp = fig.querySelector(".vp"), cur = vp.querySelector(".cur");
+  vp.querySelector(".empty")?.remove();
+  if (s.img.parentNode !== vp) { vp.querySelector("img")?.remove(); vp.prepend(s.img); }
+  fig.querySelector(".addr .u").textContent = s.url || "";
+  const title = $("scr-title-" + k); if (title) title.textContent = s.title || s.url || "";
+  // scale viewport coordinates to the shown image, then pan so the cursor stays in view
+  // phones zoom in (the page stays legible) and pan sideways too
+  const w = vp.clientWidth, h = vp.clientHeight, d = Math.max(w, MIN_SCREEN_W), nw = s.img.naturalWidth || 1;
+  const scale = d / ((s.viewport && s.viewport[0]) || nw), shownH = s.img.naturalHeight * d / nw;
+  const c = s.cursor && (s.cursor[0] || s.cursor[1]) ? s.cursor : null;  // [0,0] means no cursor yet
+  const clamp = (v, max) => Math.max(0, Math.min(v, max));
+  const panX = clamp(c ? c[0] * scale - w / 2 : (d - w) / 2, d - w), pan = c ? clamp(c[1] * scale - h * 0.4, shownH - h) : 0;
+  s.img.style.width = d + "px";
+  s.img.style.transform = `translate(${-panX}px,${-pan}px)`;
+  s.img.alt = `The agent's screen: ${s.title || s.url || "browser"}`;
+  cur.classList.toggle("on", !!c);
+  if (c) cur.style.transform = `translate(${c[0] * scale - panX}px,${c[1] * scale - pan}px)`;
+}
+function emptyScreen(k, title, text) {
+  const vp = $("scr-" + k)?.querySelector(".vp");
+  if (vp && !vp.querySelector("img")) vp.querySelector(".empty").innerHTML = `<div><b>${esc(title)}</b>${esc(text)}</div>`;
+}
+let mockFrame = 0;
+const MIN_SCREEN_W = 640;  // px the agent's 1200 px screen is drawn at, at least
+async function pollScreens() {
+  if (!last) return;
+  mockFrame++;
+  await Promise.all(heroKeys(last.steps).map(async k => {
+    const id = last.steps[k].session || "";
+    let meta;
+    if (mock) {
+      const frames = MOCK_SCREENS[k];
+      if (!frames) return;
+      const [file, url, cursor] = frames[mockFrame % frames.length];
+      meta = { n: mockFrame % frames.length, url, title: url, cursor, viewport: [1200, 1200], src: `/mock_frames/${file}.png` };
+    } else {
+      try {
+        const r = await fetch(`/api/screen/${k}/meta`);
+        if (!r.ok) return r.status === 502 ? emptyScreen(k, "The agent's screen is unavailable", "H did not return it. The agent keeps working; open the full replay instead.") : null;
+        meta = await r.json();
+        meta.src = `/api/screen/${k}?session=${encodeURIComponent(id)}&n=${meta.n}`;
+      } catch { return; }
+    }
+    if (scr[k] && scr[k].id === id && scr[k].n === meta.n) return;  // unchanged frame: no image request
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => { scr[k] = { ...meta, id, img }; paintScreen(k); };
+    img.onerror = () => emptyScreen(k, "No screenshot yet", "The agent's screen appears here as soon as it is captured.");
+    img.src = meta.src;
+  }));
+}
+setInterval(pollScreens, 1500);
+addEventListener("resize", () => Object.keys(scr).forEach(paintScreen));
 
 function renderClaim(s) {
   const none = { status: "waiting" }, review = s.steps.claim_review || none, sub = s.steps.claim_submit || none;

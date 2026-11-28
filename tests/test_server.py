@@ -209,3 +209,81 @@ def test_read_denial_starts_in_the_mailbox(monkeypatch: pytest.MonkeyPatch) -> N
     assert seen["task"].startswith("Go to https://portal.test/mail ")
     assert "jordan.ellis@mail.example" in seen["task"] and "W448210533" in seen["task"]
     assert "Do not file an appeal" in seen["task"]
+
+
+def obs_event(n: int) -> dict[str, Any]:
+    return {"timestamp": f"t{n}", "data": {"kind": "observation_event", "image": {"type": "url", "source": f"img{n}"},
+                                           "metadata": {"url": f"https://portal.test/{n}", "title": "Claims",
+                                                        "cursor_position": [10, n], "viewport_size": [1200, 1200]}}}
+
+
+@pytest.fixture
+def h_api(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Stubs the H Agents API: a session's event list and the screenshot downloads."""
+    h: dict[str, Any] = {"events": [obs_event(0)], "downloads": []}
+    monkeypatch.setattr(server.screens, "events", lambda sid, known=None, timeout=60: list(h["events"]))
+
+    def get(url: str, timeout: float = 60) -> bytes:
+        h["downloads"].append(url)
+        return b"\x89PNG " + url.encode()
+
+    monkeypatch.setattr(server.screens, "get", get)
+    server.screen_cache.clear()
+    server.reset_state()
+    server.set_step("criteria", status="running", session="ses_1")
+    h["client"] = TestClient(server.app, base_url="http://127.0.0.1")
+    return h
+
+
+def test_screen_returns_the_latest_screenshot_of_the_steps_session(h_api: dict[str, Any]) -> None:
+    c = h_api["client"]
+    h_api["events"].append(obs_event(1))
+    resp = c.get("/api/screen/criteria")
+    assert resp.status_code == 200 and resp.headers["content-type"] == "image/png"
+    assert resp.content == b"\x89PNG img1"  # the latest frame, not the first
+    assert c.get("/api/screen/criteria/meta").json() == {
+        "url": "https://portal.test/1", "title": "Claims", "cursor": [10, 1], "viewport": [1200, 1200], "n": 1}
+
+
+def test_screen_404s_without_a_session_and_rejects_unknown_steps(h_api: dict[str, Any]) -> None:
+    c = h_api["client"]
+    assert c.get("/api/screen/rules").status_code == 404  # step exists, no H session yet
+    assert c.get("/api/screen/rules/meta").status_code == 404
+    assert c.get("/api/screen/bogus").status_code == 404
+    assert c.get("/api/screen/__class__").status_code == 404
+    assert h_api["downloads"] == []
+
+
+def test_screen_polling_does_not_redownload_an_unchanged_frame(h_api: dict[str, Any]) -> None:
+    c = h_api["client"]
+    for _ in range(3):
+        c.get("/api/screen/criteria/meta")
+        assert c.get("/api/screen/criteria").status_code == 200
+    assert h_api["downloads"] == ["img0"]
+    h_api["events"].append(obs_event(1))  # the agent acted: one new frame, one new download
+    assert c.get("/api/screen/criteria/meta").json()["n"] == 1
+    assert c.get("/api/screen/criteria").content == b"\x89PNG img1"
+    assert h_api["downloads"] == ["img0", "img1"]
+
+
+def test_screen_reports_upstream_errors_as_502(h_api: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    def down(*a: Any, **k: Any) -> list[dict]:
+        raise OSError("connection refused")
+
+    monkeypatch.setattr(server.screens, "events", down)
+    resp = h_api["client"].get("/api/screen/criteria")
+    assert resp.status_code == 502 and "H" in resp.json()["detail"]
+
+
+def test_mock_frames_serve_only_pngs_inside_the_frames_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    (tmp_path / "read").mkdir()
+    (tmp_path / "read" / "001.png").write_bytes(b"\x89PNG frame")
+    (tmp_path / "read" / "index.json").write_text("{}")
+    (tmp_path / "secret.png").write_bytes(b"outside")
+    monkeypatch.setattr(server, "MOCK_FRAMES", tmp_path)
+    c = TestClient(server.app, base_url="http://127.0.0.1")
+    ok = c.get("/mock_frames/read/001.png")
+    assert ok.status_code == 200 and ok.content == b"\x89PNG frame" and ok.headers["content-type"] == "image/png"
+    for bad in ["/mock_frames/read/index.json", "/mock_frames/read/002.png", "/mock_frames/..%2F/secret.png",
+                "/mock_frames/read/..%2F..%2Fagent%2Fserver.py", "/mock_frames/read/%2E%2E%2Fsecret.png"]:
+        assert c.get(bad).status_code == 404, bad

@@ -6,3 +6,4 @@ __pycache__/
 .playwright-mcp/
 video/out/
 video/vo/
+video/vo_live/

@@ -1,0 +1,16 @@
+{
+  "voice_id": "oHX7UY6HmBToKNaD3IM1",
+  "bpm": 120,
+  "note": "Live-demo voice-over. Times are seconds into the live recording edit; the edit is cut to these beats. Keep each line shorter than its slot.",
+  "lines": [
+    {"bar": 1,  "slot_s": 4, "text": "I think you got the idea from the video. Here's me demoing it live."},
+    {"bar": 3,  "slot_s": 4, "text": "One click: Fight this denial."},
+    {"bar": 5,  "slot_s": 8, "text": "The H agent opens my inbox, finds the denial email, and follows it into the insurer's portal."},
+    {"bar": 9,  "slot_s": 8, "text": "Two agents now read Aetna's real website in parallel: the coverage policy and the appeal rules."},
+    {"bar": 13, "slot_s": 8, "text": "My records are matched to every criterion. Each line of the letter is cited."},
+    {"bar": 17, "slot_s": 4, "text": "Nothing is sent until I approve."},
+    {"bar": 19, "slot_s": 8, "text": "The agent files the appeal with a one-time code, and we check it filed my exact letter."},
+    {"bar": 23, "slot_s": 4, "text": "Then it checks back on the decision."},
+    {"bar": 25, "slot_s": 6, "text": "Overturned. A few minutes of agent work, one click from me."}
+  ]
+}

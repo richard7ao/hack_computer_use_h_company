@@ -12,7 +12,8 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).parent
-OUT = HERE / "vo"
+SPEC = HERE / os.environ.get("VO_SPEC", "vo.json")  # live_vo.json for the live-demo voice-over
+OUT = HERE / os.environ.get("VO_OUT", "vo")
 API = "https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_128"
 TOTAL_S = 60
 SETTINGS = {"stability": 0.4, "similarity_boost": 0.8, "style": 0.35, "use_speaker_boost": True, "speed": 1.15}
@@ -37,7 +38,7 @@ def duration(path: Path) -> float:
 
 
 def main() -> None:
-    spec = json.loads((HERE / "vo.json").read_text())
+    spec = json.loads(SPEC.read_text())
     beat = 60 / spec["bpm"]
     lines = spec["lines"][:1] if "--one" in sys.argv else spec["lines"]
     OUT.mkdir(exist_ok=True)
