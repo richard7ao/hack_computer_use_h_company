@@ -4,17 +4,65 @@
   "bpm": 120,
   "note": "Each line starts on its bar's downbeat (bar n starts at (n-1)*2 s). Keep each line shorter than its slot.",
   "lines": [
-    {"bar": 1,  "slot_s": 4, "text": "Jordan's MRI? Denied."},
-    {"bar": 3,  "slot_s": 4, "text": "One in five claims get denied."},
-    {"bar": 5,  "slot_s": 4, "text": "Fewer than one in a hundred appeal."},
-    {"bar": 7,  "slot_s": 4, "text": "Portals. Policies. Deadlines."},
-    {"bar": 9,  "slot_s": 4, "text": "But almost half of appeals win."},
-    {"bar": 11, "slot_s": 4, "text": "So Overturn fights it for you."},
-    {"bar": 13, "slot_s": 4, "text": "One click."},
-    {"bar": 15, "slot_s": 8, "text": "An H computer-use agent logs into the insurer's portal and reads the denial."},
-    {"bar": 19, "slot_s": 8, "text": "It finds Aetna's own policy, and checks every criterion against Jordan's records."},
-    {"bar": 23, "slot_s": 6, "text": "Nothing's filed until Jordan approves."},
-    {"bar": 26, "slot_s": 6, "text": "Then the agent files the appeal."},
-    {"bar": 29, "slot_s": 4, "text": "Overturned. Almost half who appeal, win."}
+    {
+      "bar": 1,
+      "slot_s": 4,
+      "text": "Jordan's MRI? Denied."
+    },
+    {
+      "bar": 3,
+      "slot_s": 4,
+      "text": "One in five claims get denied."
+    },
+    {
+      "bar": 5,
+      "slot_s": 4,
+      "text": "Fewer than one in a hundred appeal."
+    },
+    {
+      "bar": 7,
+      "slot_s": 4,
+      "text": "Portals. Policies. Deadlines."
+    },
+    {
+      "bar": 9,
+      "slot_s": 4,
+      "text": "But four in five Medicare appeals win."
+    },
+    {
+      "bar": 11,
+      "slot_s": 4,
+      "text": "So Overturn fights it for you."
+    },
+    {
+      "bar": 13,
+      "slot_s": 4,
+      "text": "One click."
+    },
+    {
+      "bar": 15,
+      "slot_s": 8,
+      "text": "An H computer-use agent logs into the insurer's portal and reads the denial."
+    },
+    {
+      "bar": 19,
+      "slot_s": 8,
+      "text": "It finds Aetna's own policy, and checks every criterion against Jordan's records."
+    },
+    {
+      "bar": 23,
+      "slot_s": 6,
+      "text": "Nothing's filed until Jordan approves."
+    },
+    {
+      "bar": 26,
+      "slot_s": 6,
+      "text": "Then the agent files the appeal."
+    },
+    {
+      "bar": 29,
+      "slot_s": 4,
+      "text": "Overturned. Four in five Medicare appeals win."
+    }
   ]
 }

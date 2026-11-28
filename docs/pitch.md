@@ -26,7 +26,7 @@ so it reaches the approval step while the video plays, and Richard picks it up l
 | 1:30 | Click **Approve and file**. | "And nothing is filed until I say so. That's enforced in code: only this step gets a one-time filing code." |
 | 1:35-3:00 | While it files (about 95 s): | "It's typing the appeal into the insurer's portal right now. Then we check the portal stored exactly the letter I approved." Mention: H Agents API, one typed session per step, 21 tests, adversarial review. |
 | ~3:00 | Click **Reviewer decides (demo)**, then **Check status again**. | "The insurer's decision is simulated, but the follow-up is real: the agent goes back and reads the result." |
-| end | Point at "Overturned - claim approved" and the time. | "Three and a half minutes of agent work. One click from me. Almost nobody appeals. Almost half who do, win. Overturn does it for them." |
+| end | Point at "Overturned - claim approved" and the time. | "Three and a half minutes of agent work. One click from me. Almost nobody appeals. In Medicare, four in five who do, win. Overturn does it for them." |
 
 ## If something breaks
 
@@ -36,6 +36,7 @@ so it reaches the approval step while the video plays, and Richard picks it up l
 
 ## Q&A answers
 
+- **Where's 81% from?** KFF: 80.7% of appealed Medicare Advantage prior-authorization denials were overturned in 2024. For ACA marketplace plans it's 44% (2023). Both beat not appealing.
 - **Is the policy real?** Yes, Aetna CPB 0236, read live from aetna.com. The portal, patient and decision are simulated.
 - **Why computer use and not an API?** Insurer portals have no API. The appeal is portal legwork.
 - **What stops it filing something wrong?** One-time filing code after approval; the stored letter is checked against the approved one; criteria only from the insurer's own site.

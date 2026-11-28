@@ -11,7 +11,7 @@ Speed up agent footage (4-8x) and say so on screen ("4x"); never fake a step.
 | Time | Picture | VO (spoken) | On-screen text |
 |---|---|---|---|
 | 0:00-0:05 | Portal claim page, slow push-in on the red **DENIED** and "MN-01 Not medically necessary". | "Jordan's MRI was just denied." | `Claim CLM-20481: DENIED` |
-| 0:05-0:12 | Black card, three numbers appear one by one. | "1 in 5 claims get denied. Fewer than 1% are appealed. And almost half of appeals win." | `1 in 5 denied` / `<1% appealed` / `44% of appeals win` / small: `Source: KFF, ACA Marketplace 2023` |
+| 0:05-0:12 | Black card, three numbers appear one by one. | "1 in 5 claims get denied. Fewer than 1% are appealed. And almost half of appeals win." | `1 in 5 denied` / `<1% appealed` / `81% of Medicare appeals overturned` / small: `KFF, 2024` |
 | 0:12-0:16 | Dashboard. Cursor clicks **Fight this denial**. | "So Overturn appeals for you." | `Overturn` logo |
 | 0:16-0:26 | H live view (4x): agent signs in to the portal, opens the claim, reads the denial. Dashboard card fills: claim, CPT 72148, reason MN-01, deadline 180 days. | "An H computer-use agent logs into the insurer's portal and reads the denial, like you would." | `H agent · web-surfer-pro · 4x` |
 | 0:26-0:36 | H live view (4x): agent on the public coverage policy page, highlights the criteria. Cut to evidence table filling with green ticks: "6+ weeks conservative therapy: 8 weeks PT + NSAIDs ✓", "Neurological deficit: documented ✓". | "Then it finds the insurer's own published criteria, and checks Jordan's records against every one." | criteria source URL visible |

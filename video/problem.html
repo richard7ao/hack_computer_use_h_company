@@ -26,7 +26,7 @@ body { font-family: Geist, system-ui, sans-serif; color: var(--ink); -webkit-fon
 .mut { color: var(--mute); }
 .serif { font-family: Newsreader, Georgia, serif; font-weight: 500; letter-spacing: -.02em; }
 .rule { position: absolute; height: 2px; background: var(--line); }
-#stamp { position: absolute; left: 225px; top: 150px; border: 5px solid var(--ink); border-radius: 12px;
+#stamp { position: absolute; left: 205px; top: 150px; border: 5px solid var(--ink); border-radius: 12px;
          padding: 16px 26px 18px; text-align: center; color: var(--ink); }
 #stamp b { display: block; font-size: 62px; font-weight: 800; letter-spacing: .08em; line-height: 1; }
 #stamp span { display: block; font-size: 20px; font-weight: 600; letter-spacing: .02em; margin-top: 8px; }
@@ -89,13 +89,11 @@ body { font-family: Geist, system-ui, sans-serif; color: var(--ink); -webkit-fon
       <div class="layer" id="L_tabs"><div id="ind"></div></div>
       <div class="layer" id="L_chart">
         <div class="abs vmid serif tnum" id="pct" style="left:-390px;top:-44px;font-size:170px">0%</div>
-        <div class="abs vmid mut" style="left:-386px;top:72px;font-size:32px;font-weight:500">appeals that win</div>
+        <div class="abs vmid mut" style="left:-386px;top:72px;font-size:32px;font-weight:500">of Medicare appeals overturned</div>
         <div class="abs" style="left:155px;top:-200px;width:150px;height:400px;border-radius:18px;background:var(--track)"></div>
         <div class="abs" id="cfill" style="left:155px;width:150px;border-radius:18px;background:var(--go)"></div>
-        <div class="abs" id="grid" style="left:130px;top:-1px;width:200px;border-top:2px dashed #CFCBC2;transform-origin:0 0"></div>
-        <div class="abs rmid mut" id="gridl" style="left:118px;top:0;font-size:18px">50%</div>
         <div class="abs" id="base" style="left:120px;top:199px;width:220px;height:2px;background:var(--ink);transform-origin:0 0"></div>
-        <div id="tip">KFF, ACA Marketplace 2023</div>
+        <div id="tip">KFF, 2024</div>
       </div>
       <div class="layer" id="L_btn"><div class="abs mid" style="left:0;top:0;font-size:40px;font-weight:600;color:#fff;letter-spacing:-.01em">Fight this denial</div></div>
     </div></div>
@@ -244,8 +242,8 @@ function build() {
   }
   const indL = track(off[0], kL), indR = track(off[0] + tw[0], kR);
   const toastV = vis([[14.5, 15.9]]), toastY = track(-250, [[14.5, -150, 16, 0.9]]);
-  const lineV = track(0, [[16.5, 1, 12, 1]]), gridV = track(0, [[16.65, 1, 12, 1]]);
-  const barP = track(0, [[17.0, 0.44, 6.5, 1]]);
+  const lineV = track(0, [[16.5, 1, 12, 1]]);
+  const barP = track(0, [[17.0, 0.81, 6.5, 1]]);  // 80.7% (KFF 2024, Medicare Advantage prior-auth appeals), shown rounded
   const tipV = vis([[18.5, 19.75]]);
   const VBASE = 0.008, DRAG_A = 9.0, DRAG_B = 10.5;
   const meterV = t => {
@@ -299,13 +297,11 @@ function build() {
     $('pct').textContent = Math.round(p * 100) + '%';
     $('cfill').style.height = fx(p * 400) + 'px'; $('cfill').style.top = fx(200 - p * 400) + 'px';
     $('base').style.transform = `scaleX(${fx(clamp(lineV(t)))})`;
-    $('grid').style.transform = `scaleX(${fx(clamp(gridV(t)))})`;
-    $('gridl').style.opacity = fx(clamp(gridV(t)));
     const tp = clamp(tipV(t)), tip = $('tip');
     tip.style.visibility = tp < 0.003 ? 'hidden' : 'visible';
     tip.style.opacity = fx(tp); tip.style.filter = tp < 0.995 ? `blur(${fx((1 - tp) * 8)}px)` : 'none';
-    tip.style.left = '230px'; tip.style.top = '-30px';
-    tip.style.transform = `translate(-50%, ${fx(-50 + (1 - tp) * 12)}%)`;
+    tip.style.left = '230px'; tip.style.top = fx(200 - p * 400 - 16) + 'px';   // sits on the bar top
+    tip.style.transform = `translate(-50%, ${fx(-100 + (1 - tp) * 12)}%)`;
     // cursor (scene coords -> screen)
     const c = cur(t);
     const sx = 960 + z * (c.x - cx), sy = 540 + z * (c.y - cy);

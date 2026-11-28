@@ -3,15 +3,16 @@
 **An H computer-use agent that fights your health-insurance denial.**
 Built at the H Company Computer Use Agents Hackathon, London, 28 Nov 2026. Theme: improve the customer experience.
 
-> Almost nobody appeals. Almost half who do, win. Overturn does the appeal for you.
+> Almost nobody appeals. In Medicare, four in five who do, win. Overturn does the appeal for you.
 
 | | |
 |---|---|
 | In-network claims denied, HealthCare.gov insurers, 2023 | nearly **1 in 5** |
 | Denied claims that are appealed | **under 1%** |
+| Appealed Medicare Advantage prior-authorization denials overturned, 2024 | **80.7%** |
 | Appealed ACA Marketplace denials overturned, 2023 | **44%** |
 
-Source: KFF analyses of insurer transparency data (ACA Marketplace, 2023 and 2024).
+Sources: KFF analyses of HealthCare.gov insurer data (2023) and Medicare Advantage prior authorization data (2024).
 
 ## What it does
 
