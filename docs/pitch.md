@@ -21,7 +21,7 @@ so it reaches the approval step while the video plays, and Richard picks it up l
 | -1:00 | While being introduced / setting up: click **Fight this denial**. Measured: it reaches the approval step **118 s** later (rehearsal, 28 Nov). | — |
 | 0:00 | Start. | "Before I begin: a minute ago I kicked off a live agent on this laptop. Remember that." |
 | 0:05 | Play the 60 s video. | (The video speaks.) |
-| 1:05 | **Take over.** Switch to the dashboard. It should be at "Your appeal is ready for review" (measured 118 s from Fight to approval). | "That video was the story. This is live. While you watched, an H agent signed into the portal, read the denial, opened Aetna's actual policy on aetna.com, and matched the records." Click "Watch the agent live" on a step to show H's own replay. |
+| 1:05 | **Take over.** Switch to the dashboard. It should be at "Your appeal is ready for review" (measured 118 s from Fight to approval). | "That video was the story. This is live. While you watched, an H agent opened my inbox, found the denial email, followed it into the portal, read the denial, opened Aetna's actual policy on aetna.com, and matched the records." Click "Watch the agent live" on a step to show H's own replay. |
 | 1:20 | Point at the review grid and a citation chip. | "Every claim in this letter is tied to the policy and the record. Nothing it can't support." |
 | 1:30 | Click **Approve and file**. | "And nothing is filed until I say so. That's enforced in code: only this step gets a one-time filing code." |
 | 1:35-3:00 | While it files (about 95 s): | "It's typing the appeal into the insurer's portal right now. Then we check the portal stored exactly the letter I approved." Mention: H Agents API, one typed session per step, 21 tests, adversarial review. |
@@ -38,6 +38,10 @@ so it reaches the approval step while the video plays, and Richard picks it up l
 | 15% | Originality | "Filing is gated in the portal by a one-time code issued only after approval, and we check the portal stored exactly the letter you approved. Every sentence in the letter is cited to the insurer's own policy." | citation chips; review grid |
 | 10% | UX and control | "You see every step live, edit the letter, and nothing is filed until you click Approve." | approve gate |
 | 5% | Demo | Video then live run. | — |
+
+## Bonus if there's time (30 s)
+
+Scroll to **Send a new claim**, click **Prepare claim**, then **Approve and send claim**. The agent submits a new claim in the portal behind the same one-time-code gate (live-tested: CLM-37077).
 
 ## If something breaks
 
