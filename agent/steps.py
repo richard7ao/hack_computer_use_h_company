@@ -63,12 +63,23 @@ class AppealStatus(BaseModel):
 
 
 class ClaimDetails(BaseModel):
-    """A new claim the customer asks Overturn to send; typed by the customer, then approved as-is."""
+    """A new claim: typed by the customer or read from the clinic's bill, then approved as-is."""
 
-    service: str = Field(min_length=1, max_length=200)
-    date_of_service: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    service: str = Field(min_length=1, max_length=200, description="The billed service with its CPT code, as on the bill")
+    date_of_service: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$", description="YYYY-MM-DD")
     provider: str = Field(min_length=1, max_length=200)
-    amount: str = Field(min_length=1, max_length=40)
+    amount: str = Field(min_length=1, max_length=40, description="Amount billed, e.g. '$1,240.00'")
+    incident: str = Field(default="", max_length=1000, description="Leave empty: the customer writes this")
+
+
+class ClaimStatus(BaseModel):
+    claim_number: str
+    status: Literal["Submitted", "Processing", "Denied", "Approved", "Not found"] = Field(
+        description="The claim's status exactly as the portal shows it, mapped to one of these values")
+
+
+class EmailSent(BaseModel):
+    subject: str = Field(description="The subject line of the message as sent")
 
 
 class ClaimSubmission(BaseModel):
@@ -108,7 +119,7 @@ NEW_CLAIM = "new-claim"  # digest scope for new claims, so an appeal approval ca
 
 def claim_text(details: ClaimDetails) -> str:
     """Canonical text of the claim the customer approved; any field changed afterwards changes the digest."""
-    return "\n".join((details.service, details.date_of_service, details.provider, details.amount))
+    return "\n".join((details.service, details.date_of_service, details.provider, details.amount, details.incident))
 
 
 def approve_claim(details: ClaimDetails) -> Approval:
@@ -125,8 +136,8 @@ def policy_source_ok(url: str) -> bool:
 
 
 def strip_tags(text: str) -> str:
-    """Web and model text must not close the <letter> block in the filing prompt."""
-    return re.sub(r"</?\s*letter\s*>", "", text, flags=re.I)
+    """Web and model text must not close the <letter> or <message> block in a prompt."""
+    return re.sub(r"</?\s*(letter|message)\s*>", "", text, flags=re.I)
 
 
 def portal_url() -> str:
@@ -218,7 +229,8 @@ def submit_claim(
         f"{portal_login_text()} Click 'Submit a claim'. Fill in the form with exactly these values: "
         f"Service description: {one_line['service']!r}. Date of service: {one_line['date_of_service']!r}. "
         f"Provider name: {one_line['provider']!r}. Amount billed: {one_line['amount']!r}. "
-        f"Claim authorization code: {checked(code, FILING_CODE)}. Tick the confirmation box, click 'Submit claim', "
+        + (f"Accident / incident details: {strip_tags(one_line['incident'])!r}. " if one_line["incident"] else "")
+        + f"Claim authorization code: {checked(code, FILING_CODE)}. Tick the confirmation box, click 'Submit claim', "
         "and report the claim number and status shown. Do not change anything else."
     )
     result = run_step(task, ClaimSubmission, on_start)
@@ -233,3 +245,51 @@ def check_status(confirmation_number: str, on_start: OnStart | None = None) -> A
         "Do not change anything."
     )
     return run_step(task, AppealStatus, on_start)
+
+
+MAIL_LOGIN = "sign in to the mailbox with email address jordan.ellis@mail.example and password {}."
+CLAIMS_DESK = "claims@aetna.example (simulated)"  # simulated mailbox: nothing is sent off the portal server
+
+
+def read_bill(on_start: OnStart | None = None) -> ClaimDetails:
+    task = (
+        f"Go to {portal_url()}/mail and {MAIL_LOGIN.format(os.environ['PORTAL_PASSWORD'])} The inbox lists the "
+        "newest email first. Open the email from 'Eastside Imaging Center' with the itemised bill for an MRI (not "
+        "any email from the insurer). Report exactly as the bill shows them: the service with its CPT code, the date "
+        "of service as YYYY-MM-DD, the provider, and the amount billed. Leave incident empty. Read only: do not "
+        "reply, send or change anything."
+    )
+    return run_step(task, ClaimDetails, on_start)
+
+
+def check_claim(claim_number: str, on_start: OnStart | None = None) -> ClaimStatus:
+    task = (
+        f"{portal_login_text()} Open My claims, open claim {checked(claim_number, CLAIM_ID)} and report its status "
+        "exactly as shown. Do not file an appeal or change anything."
+    )
+    return run_step(task, ClaimStatus, on_start, max_steps=25)
+
+
+def confirmation_email(claim_number: str, details: ClaimDetails) -> tuple[str, str]:
+    body = (f"Claim {claim_number} has been filed in the member portal for Jordan Ellis (Member ID W448210533).\n"
+            f"Service: {details.service}\nDate of service: {details.date_of_service}\nProvider: {details.provider}\n"
+            f"Amount billed: {details.amount}")
+    if details.incident:
+        body += f"\nAccident / incident: {' '.join(details.incident.split())}"
+    return f"Claim {claim_number} filed", body
+
+
+def send_confirmation(
+    claim_number: str, details: ClaimDetails, approval: Approval, on_start: OnStart | None = None
+) -> EmailSent:
+    """Part of the approved claim: the email text is built here from the approved details, never by the model."""
+    if approval.digest != approve_claim(details).digest:
+        raise PermissionError("Not approved: the customer must approve these exact claim details.")
+    subject, body = confirmation_email(checked(claim_number, CLAIM_ID), details)
+    task = (
+        f"Go to {portal_url()}/mail and {MAIL_LOGIN.format(os.environ['PORTAL_PASSWORD'])} Click 'Compose'. "
+        f"In 'To' enter {CLAIMS_DESK}. In 'Subject' enter {subject}. In 'Message' enter exactly the text between "
+        "<message> tags. Click 'Send' and report the subject shown. Do not send anything else.\n"
+        f"<message>\n{strip_tags(body)}\n</message>"
+    )
+    return run_step(task, EmailSent, on_start, max_steps=30)

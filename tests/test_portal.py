@@ -161,3 +161,86 @@ def test_new_claim_code_works_once(client):
     assert "<script>x" not in listing and "&lt;script&gt;x" in listing
     again = c.post("/claims/new", data={**CLAIM, "claim_code": code}).text
     assert "A valid claim authorization code is required" in again
+
+
+def reset(c, mode=None):
+    return c.post("/reviewer/reset", data={"key": "test-key", **({"mode": mode} if mode else {})})
+
+
+MRI = {"service": "MRI lumbar spine without contrast (CPT 72148)", "date_of_service": "2026-10-14",
+       "provider": "Eastside Imaging Center", "amount": "$1,240.00", "confirm": "yes"}
+
+
+def file_mri(c, incident=""):
+    code = c.post("/reviewer/grant-claim", data={"key": "test-key"}).json()["claim_code"]
+    resp = c.post("/claims/new", data={**MRI, "claim_code": code, "incident": incident})
+    return resp.text.split('id="claim-number">')[1].split("<")[0]
+
+
+def test_reset_modes_appeal_is_default_and_full_starts_at_the_bill(client):
+    """Appeal mode keeps the old demo (pre-denied claim); full mode must not pre-seed the denial."""
+    c, _ = client
+    assert reset(c, "bogus").status_code == 400
+    assert reset(c, "full").json() == {"reset": True, "mode": "full"}
+    login(c), mail_login(c)
+    assert "CLM-20481" not in c.get("/claims").text and c.get("/claims/CLM-20481").status_code == 404
+    inbox = c.get("/mail").text
+    assert "Your MRI on 14 Oct: itemised bill for your insurer" in inbox
+    assert "decision available" not in inbox and c.get("/mail/m3").status_code == 404
+    bill = c.get("/mail/m6").text
+    for fact in ("MRI lumbar spine without contrast (CPT 72148)", "2026-10-14", "Eastside Imaging Center", "$1,240.00"):
+        assert fact in bill
+    assert reset(c).json()["mode"] == "appeal"  # default stays appeal, so the soak and old demo keep working
+    login(c), mail_login(c)
+    assert "Denied" in c.get("/claims").text and "decision available" in c.get("/mail").text
+    assert "itemised bill" not in c.get("/mail").text
+
+
+def test_full_mode_claim_is_clm_20481_and_is_denied_only_after_the_delay(client, monkeypatch):
+    c, _ = client
+    monkeypatch.setenv("ADJUDICATE_AFTER_S", "3600")
+    reset(c, "full")
+    login(c), mail_login(c)
+    claim_id = file_mri(c, "Cycling accident <b>on</b> Mile End Road")
+    assert claim_id == "CLM-20481"  # the denial letter and appeal downstream expect this id
+    detail = c.get("/claims/CLM-20481").text
+    assert 'id="claim-status">Submitted' in detail and "File an appeal" not in detail
+    assert "&lt;b&gt;on&lt;/b&gt; Mile End Road" in detail  # the accident description is stored, escaped
+    assert "decision available" not in c.get("/mail").text
+    monkeypatch.setenv("ADJUDICATE_AFTER_S", "0")
+    for _ in range(3):  # any page read adjudicates; repeated reads must not duplicate the email
+        c.get("/claims")
+    detail = c.get("/claims/CLM-20481").text
+    assert 'id="claim-status">Denied' in detail and "MN-01" in detail and "File an appeal" in detail
+    inbox = c.get("/mail").text
+    assert inbox.count("Claim CLM-20481: decision available") == 1
+    assert inbox.index("decision available") < inbox.index("itemised bill")  # newest first
+    assert "2026-11-07" in c.get("/mail/m3").text
+
+
+def test_only_the_mri_claim_is_auto_denied(client, monkeypatch):
+    """Other submitted claims must not pick up the MRI denial letter."""
+    c, _ = client
+    monkeypatch.setenv("ADJUDICATE_AFTER_S", "0")
+    login(c)  # appeal mode: CLM-20481 exists already, so a new claim gets the next id
+    code = c.post("/reviewer/grant-claim", data={"key": "test-key"}).json()["claim_code"]
+    resp = c.post("/claims/new", data={**CLAIM, "claim_code": code})
+    claim_id = resp.text.split('id="claim-number">')[1].split("<")[0]
+    assert claim_id == "CLM-20482"
+    assert 'id="claim-status">Submitted' in c.get(f"/claims/{claim_id}").text
+
+
+def test_sent_mail_is_stored_and_listed_in_sent(client):
+    c, _ = client
+    assert c.get("/mail/compose", follow_redirects=False).status_code == 303  # mailbox sign-in required
+    assert c.post("/mail/compose", data={"to": "a", "subject": "b", "body": "c"}, follow_redirects=False).status_code == 303
+    mail_login(c)
+    assert "No sent messages" in c.get("/mail/sent").text
+    assert "Message not sent" in c.post("/mail/compose", data={"to": "claims@aetna.example", "subject": "", "body": "x"}).text
+    resp = c.post("/mail/compose", data={"to": "claims@aetna.example (simulated)", "subject": "Claim CLM-20481 filed",
+                                         "body": "Accident: <script>x</script>"})
+    assert "Message sent" in resp.text
+    sent = c.get("/mail/sent").text
+    assert "Claim CLM-20481 filed" in sent and "claims@aetna.example (simulated)" in sent
+    assert "<script>x" not in sent and "&lt;script&gt;x" in sent
+    assert "Claim CLM-20481 filed" not in c.get("/mail").text  # sent mail is not in the inbox

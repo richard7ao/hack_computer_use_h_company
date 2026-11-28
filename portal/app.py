@@ -8,6 +8,7 @@ import html
 import os
 import secrets
 import sqlite3
+import time
 from datetime import date
 from pathlib import Path
 
@@ -23,6 +24,8 @@ SESSION_COOKIE = "portal_session"
 MAIL_ADDRESS = "jordan.ellis@mail.example"
 MAIL_COOKIE = "mail_session"  # separate from the portal's: signing in to one never signs in to the other
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_INCIDENT = 2000
+MAX_MAIL_BODY = 5000
 
 DENIAL_LETTER = """SIMULATED NOTICE FOR A HACKATHON DEMO. SYNTHETIC DATA. NOT ISSUED BY AETNA.
 
@@ -71,7 +74,30 @@ EMAILS = [
     {"id": "m5", "sender": "Eastside Family Practice", "subject": "Appointment reminder: 2026-11-12, 9:30",
      "date": "2026-10-29", "body": "<p>This is a reminder of your follow-up appointment with Dr. A. Okafor on "
      "2026-11-12 at 9:30.</p><p>Eastside Family Practice</p>"},
+    # The full flow starts here: the clinic's bill, which the agent turns into a claim.
+    {"id": "m6", "sender": "Eastside Imaging Center", "subject": "Your MRI on 14 Oct: itemised bill for your insurer",
+     "date": "2026-11-06", "body": "<p>Dear Jordan Ellis,</p><p>Please send this itemised bill to your insurer to "
+     "claim for your scan.</p><table><tr><th>Service</th><td>MRI lumbar spine without contrast (CPT 72148)</td></tr>"
+     "<tr><th>Date of service</th><td>2026-10-14</td></tr><tr><th>Provider</th><td>Eastside Imaging Center</td></tr>"
+     "<tr><th>Amount billed</th><td>$1,240.00</td></tr></table><p>Eastside Imaging Center, billing department</p>"
+     "<p>This is a simulated email for a hackathon demo.</p>"},
 ]
+EMAIL_BY_ID = {m["id"]: m for m in EMAILS}
+DENIAL_EMAIL = "m3"
+BILL_EMAIL = "m6"
+DENIED_CLAIM = "CLM-20481"  # the MRI claim: DENIAL_LETTER and DENIAL_EMAIL are about this claim only
+FIRST_NEW_CLAIM = 20481  # after a full-mode reset the first claim filed is CLM-20481
+FULL_DENIAL_EMAIL_DATE = "2026-11-07"  # in full mode the decision arrives after the bill (2026-11-06)
+ORDINARY_MAIL = ("m1", "m2", "m4", "m5")
+# Reset modes: 'appeal' starts at the denial (CLM-20481 already denied); 'full' starts at the clinic's bill.
+MODES = {
+    "appeal": (CLAIMS, [*ORDINARY_MAIL, DENIAL_EMAIL]),
+    "full": ([c for c in CLAIMS if c[0] != DENIED_CLAIM], [*ORDINARY_MAIL, BILL_EMAIL]),
+}
+
+
+def adjudicate_after_s() -> float:
+    return float(os.environ.get("ADJUDICATE_AFTER_S", "45"))
 
 app = FastAPI(title="Simulated member portal", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -81,6 +107,7 @@ BANNER = ("Simulated insurance portal for a hackathon demo. Not affiliated with 
 
 @app.middleware("http")
 async def no_index(request: Request, call_next):  # type: ignore[no-untyped-def]
+    adjudicate()  # "when any page reads it": every request sees the insurer's latest decision
     response = await call_next(request)
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
@@ -96,15 +123,25 @@ def db() -> sqlite3.Connection:
 NEWER_TABLES = """
 CREATE TABLE IF NOT EXISTS mail_sessions (token TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS claim_codes (code TEXT PRIMARY KEY, used INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, date TEXT);
+CREATE TABLE IF NOT EXISTS claim_meta (claim_id TEXT PRIMARY KEY, submitted_at REAL, incident TEXT);
+CREATE TABLE IF NOT EXISTS sent_mail (id INTEGER PRIMARY KEY AUTOINCREMENT, to_addr TEXT, subject TEXT, body TEXT,
+                                      sent_at TEXT DEFAULT CURRENT_TIMESTAMP);
 """
 
 
-def reset_db() -> None:
+def seed_inbox(conn: sqlite3.Connection, ids: list[str]) -> None:
+    conn.executemany("INSERT OR IGNORE INTO inbox VALUES (?, ?)", [(i, EMAIL_BY_ID[i]["date"]) for i in ids])
+
+
+def reset_db(mode: str = "appeal") -> None:
+    claims_seed, mail_seed = MODES[mode]
     with db() as conn:
         conn.executescript(
             """
             DROP TABLE IF EXISTS claims; DROP TABLE IF EXISTS appeals; DROP TABLE IF EXISTS sessions;
             DROP TABLE IF EXISTS filing_codes; DROP TABLE IF EXISTS mail_sessions; DROP TABLE IF EXISTS claim_codes;
+            DROP TABLE IF EXISTS inbox; DROP TABLE IF EXISTS claim_meta; DROP TABLE IF EXISTS sent_mail;
             CREATE TABLE filing_codes (code TEXT PRIMARY KEY, claim_id TEXT, used INTEGER DEFAULT 0);
             CREATE TABLE claims (id TEXT PRIMARY KEY, date TEXT, service TEXT, amount TEXT, status TEXT);
             CREATE TABLE appeals (confirmation TEXT PRIMARY KEY, claim_id TEXT, letter TEXT,
@@ -113,18 +150,35 @@ def reset_db() -> None:
             """
         )
         conn.executescript(NEWER_TABLES)
-        conn.executemany("INSERT INTO claims VALUES (?, ?, ?, ?, ?)", CLAIMS)
+        conn.executemany("INSERT INTO claims VALUES (?, ?, ?, ?, ?)", claims_seed)
+        seed_inbox(conn, mail_seed)
 
 
 if not DB_PATH.exists():
     reset_db()
 with db() as _conn:
     _conn.executescript(NEWER_TABLES)
+    if not _conn.execute("SELECT 1 FROM inbox").fetchone():  # a demo DB from before the inbox table: appeal mode
+        seed_inbox(_conn, MODES["appeal"][1])
+
+
+def adjudicate() -> None:
+    """Simulated insurer: a submitted MRI claim is denied once it is old enough, and the decision email arrives.
+
+    The UPDATE's rowcount makes this happen exactly once, however many requests race here."""
+    cutoff = time.time() - adjudicate_after_s()
+    with db() as conn:
+        denied = conn.execute(
+            "UPDATE claims SET status='Denied' WHERE id=? AND status='Submitted' AND id IN "
+            "(SELECT claim_id FROM claim_meta WHERE submitted_at <= ?)", (DENIED_CLAIM, cutoff)).rowcount
+        if denied:
+            conn.execute("INSERT OR IGNORE INTO inbox VALUES (?, ?)", (DENIAL_EMAIL, FULL_DENIAL_EMAIL_DATE))
 
 
 PORTAL_NAV = ('<nav><a href="/claims">My claims</a> | <a href="/appeals">My appeals</a> | '
               '<a href="/claims/new">Submit a claim</a> | <a href="/logout">Sign out</a></nav>')
-MAIL_NAV = '<nav><a href="/mail">Inbox</a> | <a href="/mail/logout">Sign out</a></nav>'
+MAIL_NAV = ('<nav><a href="/mail">Inbox</a> | <a href="/mail/compose">Compose</a> | <a href="/mail/sent">Sent</a> | '
+            '<a href="/mail/logout">Sign out</a></nav>')
 
 
 def page(title: str, body: str, logged_in: bool = True, site: str = "Member portal", nav: str = PORTAL_NAV) -> HTMLResponse:
@@ -234,6 +288,7 @@ def new_claim_form(request: Request) -> HTMLResponse:
 <label for="date_of_service">Date of service (YYYY-MM-DD)</label><input id="date_of_service" name="date_of_service" placeholder="YYYY-MM-DD">
 <label for="provider">Provider name</label><input id="provider" name="provider">
 <label for="amount">Amount billed</label><input id="amount" name="amount" placeholder="$0.00">
+<label for="incident">Accident / incident details (optional)</label><textarea id="incident" name="incident" rows="4"></textarea>
 <label for="claim_code">Claim authorization code</label><input id="claim_code" name="claim_code" autocomplete="off">
 <label><input type="checkbox" name="confirm" value="yes" style="width:auto"> I confirm this claim is accurate</label>
 <p><button class="btn" type="submit">Submit claim</button></p></form>""",
@@ -256,26 +311,30 @@ def submit_claim(
     amount: str = Form(""),
     claim_code: str = Form(""),
     confirm: str = Form(""),
+    incident: str = Form(""),
 ) -> HTMLResponse:
     require_login(request)
-    svc, prov, amt = service.strip(), provider.strip(), amount.strip()
+    svc, prov, amt, inc = service.strip(), provider.strip(), amount.strip(), incident.strip()
     dos = iso_date(date_of_service.strip())
     fields = (svc, dos, prov, amt)
-    if not all(fields) or any(len(f) > 200 for f in fields) or confirm != "yes":
+    if not all(fields) or any(len(f) > 200 for f in fields) or len(inc) > MAX_INCIDENT or confirm != "yes":
         return page("Claim not submitted", '<p class="denied">Please fill in every field (date as YYYY-MM-DD) and tick '
                     'the confirmation box.</p><p><a href="/claims/new">Back to the claim form</a></p>')
     with db() as conn:  # one-time code issued only after the customer approves the claim in Overturn
         used = conn.execute("UPDATE claim_codes SET used=1 WHERE code=? AND used=0", (claim_code.strip(),)).rowcount
     if not used:
         return page("Claim not submitted", '<p class="denied">A valid claim authorization code is required.</p>')
-    claim_id = f"CLM-{secrets.randbelow(69000) + 30000}"  # 5 digits, never one of the seeded 20xxx claims
-    with db() as conn:
+    with db() as conn:  # deterministic: after a full-mode reset the MRI claim is CLM-20481, as the denial expects
+        top = conn.execute("SELECT MAX(CAST(SUBSTR(id, 5) AS INTEGER)) FROM claims").fetchone()[0] or 0
+        claim_id = f"CLM-{max(FIRST_NEW_CLAIM, top + 1)}"
         # shortcut: the claims table has no provider column, so it is kept in the service text; add a column if needed
         conn.execute("INSERT INTO claims VALUES (?, ?, ?, ?, ?)", (claim_id, dos, f"{svc}, {prov}", amt, "Submitted"))
+        conn.execute("INSERT INTO claim_meta VALUES (?, ?, ?)", (claim_id, time.time(), inc))
     return page(
         "Claim submitted",
         f'<p class="ok">Your claim has been submitted.</p><p>Claim number: <b id="claim-number">{claim_id}</b></p>'
-        f"<p>Service: {html.escape(svc)}<br>Provider: {html.escape(prov)}<br>Status: Submitted</p>",
+        f"<p>Service: {html.escape(svc)}<br>Provider: {html.escape(prov)}<br>Status: Submitted</p>"
+        + (f"<h2>Accident / incident details</h2><pre>{html.escape(inc)}</pre>" if inc else ""),
     )
 
 
@@ -284,7 +343,11 @@ def claim_detail(claim_id: str, request: Request) -> HTMLResponse:
     require_login(request)
     claim = claim_or_404(claim_id)
     body = (f'<p>Service: {html.escape(claim["service"])}<br>Date: {html.escape(claim["date"])}<br>'
-            f'Billed: {html.escape(claim["amount"])}<br>Status: <b>{claim["status"]}</b></p>')
+            f'Billed: {html.escape(claim["amount"])}<br>Status: <b id="claim-status">{claim["status"]}</b></p>')
+    with db() as conn:
+        meta = conn.execute("SELECT incident FROM claim_meta WHERE claim_id=?", (claim_id,)).fetchone()
+    if meta and meta["incident"]:
+        body += f'<h2>Accident / incident details</h2><pre>{html.escape(meta["incident"])}</pre>'
     if claim["status"] == "Denied":
         body += (
             f"<h2>Denial letter</h2><pre>{html.escape(DENIAL_LETTER)}</pre>"
@@ -415,21 +478,68 @@ def mail_logout(request: Request) -> RedirectResponse:
 @app.get("/mail", response_class=HTMLResponse)
 def inbox(request: Request) -> HTMLResponse:
     require_mail_login(request)
+    with db() as conn:  # newest first, so the later denial email sits above the clinic's bill
+        rows = conn.execute("SELECT id, date FROM inbox ORDER BY date DESC, rowid DESC").fetchall()
     trs = "".join(
-        f'<tr><td>{html.escape(m["sender"])}</td><td><a href="/mail/{m["id"]}">{html.escape(m["subject"])}</a></td>'
-        f'<td>{m["date"]}</td></tr>'
-        for m in EMAILS
+        f'<tr><td>{html.escape(EMAIL_BY_ID[r["id"]]["sender"])}</td><td><a href="/mail/{r["id"]}">'
+        f'{html.escape(EMAIL_BY_ID[r["id"]]["subject"])}</a></td><td>{r["date"]}</td></tr>'
+        for r in rows
     )
     return mail_page("Inbox", f"<table><tr><th>From</th><th>Subject</th><th>Received</th></tr>{trs}</table>")
+
+
+# /mail/compose and /mail/sent are declared before /mail/{message_id} so they are not message ids
+@app.get("/mail/compose", response_class=HTMLResponse)
+def compose_form(request: Request) -> HTMLResponse:
+    require_mail_login(request)
+    return mail_page(
+        "New message",
+        """<form method="post" action="/mail/compose">
+<label for="to">To</label><input id="to" name="to" autocomplete="off">
+<label for="subject">Subject</label><input id="subject" name="subject" autocomplete="off">
+<label for="body">Message</label><textarea id="body" name="body" rows="10"></textarea>
+<p><button class="btn" type="submit">Send</button></p></form>""",
+    )
+
+
+@app.post("/mail/compose", response_class=HTMLResponse)
+def send_email(request: Request, to: str = Form(""), subject: str = Form(""), body: str = Form("")) -> HTMLResponse:
+    """Simulated: nothing leaves this server. The message is stored and listed in Sent."""
+    require_mail_login(request)
+    to, subject, body = to.strip(), subject.strip(), body.strip()
+    if not (to and subject and body) or len(to) > 200 or len(subject) > 200 or len(body) > MAX_MAIL_BODY:
+        return mail_page("Message not sent", '<p class="denied">Please fill in To, Subject and Message.</p>'
+                         '<p><a href="/mail/compose">Back to the message</a></p>')
+    with db() as conn:
+        conn.execute("INSERT INTO sent_mail (to_addr, subject, body) VALUES (?, ?, ?)", (to, subject, body))
+    return mail_page("Message sent", f'<p class="ok">Your message was sent.</p><p>To: {html.escape(to)}<br>'
+                     f'Subject: <b id="sent-subject">{html.escape(subject)}</b></p><p><a href="/mail/sent">Sent</a></p>')
+
+
+@app.get("/mail/sent", response_class=HTMLResponse)
+def sent_folder(request: Request) -> HTMLResponse:
+    require_mail_login(request)
+    with db() as conn:
+        rows = conn.execute("SELECT * FROM sent_mail ORDER BY id DESC").fetchall()
+    if not rows:
+        return mail_page("Sent", "<p>No sent messages.</p>")
+    items = "".join(
+        f'<article><h2>{html.escape(r["subject"])}</h2><p>To: {html.escape(r["to_addr"])}<br>Sent: {r["sent_at"]}</p>'
+        f'<pre>{html.escape(r["body"])}</pre></article>'
+        for r in rows
+    )
+    return mail_page("Sent", items)
 
 
 @app.get("/mail/{message_id}", response_class=HTMLResponse)
 def read_email(message_id: str, request: Request) -> HTMLResponse:
     require_mail_login(request)
-    msg = next((m for m in EMAILS if m["id"] == message_id), None)
-    if not msg:
+    with db() as conn:
+        row = conn.execute("SELECT date FROM inbox WHERE id=?", (message_id,)).fetchone()
+    if not row:  # only mail that has arrived: the denial email does not exist before the claim is decided
         raise HTTPException(404, "Message not found")
-    head = f'<p>From: <b>{html.escape(msg["sender"])}</b><br>To: {MAIL_ADDRESS}<br>Received: {msg["date"]}</p>'
+    msg = EMAIL_BY_ID[message_id]
+    head = f'<p>From: <b>{html.escape(msg["sender"])}</b><br>To: {MAIL_ADDRESS}<br>Received: {row["date"]}</p>'
     return mail_page(msg["subject"], f'{head}<article>{msg["body"]}</article><p><a href="/mail">Back to inbox</a></p>')
 
 
@@ -484,7 +594,10 @@ def reviewer_appeal(key: str = Form(...), confirmation: str = Form(...)) -> dict
 
 
 @app.post("/reviewer/reset")
-def reviewer_reset(key: str = Form(...)) -> dict:
+def reviewer_reset(key: str = Form(...), mode: str = Form("appeal")) -> dict:
+    """mode=appeal: CLM-20481 already denied, denial email in the inbox. mode=full: starts at the clinic's bill."""
     check_reviewer(key)
-    reset_db()
-    return {"reset": True}
+    if mode not in MODES:
+        raise HTTPException(400, f"mode must be one of {sorted(MODES)}")
+    reset_db(mode)
+    return {"reset": True, "mode": mode}

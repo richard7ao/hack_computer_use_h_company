@@ -255,7 +255,53 @@ textarea#letter:focus{outline:none;border-color:var(--ink-3);background:var(--pa
 .blank{padding:56px 64px;border:1px dashed var(--line-2);border-radius:4px;background:rgba(255,255,255,.5);color:var(--ink-3);font-size:15px;min-height:420px}
 .blank i{display:block;height:9px;border-radius:2px;background:#ebe9e4;margin:16px 0}
 
+/* full flow: journey gets four more nodes in front, so it is drawn tighter */
+.journey.full{padding-top:24px}
+.journey.full ol.jr{padding-top:8px}
+.journey.full .jn{width:80px}
+.journey.full .jl{font-size:13px}
+.journey.full .jline{flex-basis:8px;min-width:8px}
+.jphase{flex:none;align-self:stretch;width:1px;margin:0 10px;background:var(--line-2)}
+@media (max-width:1250px){
+  .journey.full .jn{width:auto}
+  .journey.full .jn .jl,.journey.full .jn .js,.journey.full .jlane>span:last-child{display:none}
+  .journey.full .jnow{display:block;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2)}
+}
+
+/* watch history: one chip per status check */
+ol.wt{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+ol.wt li{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border:1px solid var(--line-2);border-radius:8px;background:var(--page);font-size:13px;line-height:1.3}
+ol.wt li b{font-weight:500;font-size:14px}
+ol.wt li span{color:var(--ink-3)}
+ol.wt li[data-s="Denied"]{border-color:var(--bad)} ol.wt li[data-s="Denied"] b{color:var(--bad)}
+ol.wt li[data-s="Approved"]{border-color:var(--accent)} ol.wt li[data-s="Approved"] b{color:var(--accent)}
+ol.wt li.next{border-style:dashed;color:var(--ink-3)}
+ol.wt li.arrow{border:0;padding:0;background:none;color:var(--ink-3)}
+
+/* home: the customer's policies, then the accident form */
+.app.home{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "main"}
+.app.home .rail{display:none}
+.main.home>:not(#policies):not(#accident){display:none!important}
+#policies,#accident{grid-column:1/-1}
+.pols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.pol{display:flex;flex-direction:column;gap:12px;background:var(--page);border:1px solid var(--line);border-radius:12px;padding:22px 22px 20px}
+.pol .kind{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink-3)}
+.pol .sim{font-size:12px;padding:2px 8px;border:1px solid var(--line-2);border-radius:99px}
+.pol h3{font:400 21px/1.25 var(--serif)}
+.pol dl.kv dd{text-align:right}
+.bar{margin-top:2px}
+.bar .lbl{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-3);margin-bottom:5px}
+.bar .lbl b{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.bar .tr{height:6px;border-radius:3px;background:var(--line)}
+.bar .tr i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.pol .btn{margin-top:auto;align-self:flex-start}
+#accident textarea{font:400 16px/1.55 var(--serif);color:var(--ink);padding:12px 14px;border:1px solid var(--line-2);border-radius:8px;background:var(--page);min-height:110px;resize:vertical}
+#accident .cf .wide{grid-column:1/-1}
+@media (max-width:1360px){ .pols{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:640px){ .pols{grid-template-columns:1fr} }
+
 #grid{order:1}
+#billPanel{order:0}
 /* new claim */
 #claimPanel{order:3}
 .cf{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;margin-top:18px}
@@ -341,14 +387,32 @@ footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;col
 <header class="top">
   <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 14a8 8 0 0 0 15 2"/><path d="M20 10A8 8 0 0 0 5 8"/><path d="M19 4v4h-4"/><path d="M5 20v-4h4"/></svg>Overturn</div>
   <div class="case" id="case"></div>
-  <button class="btn" id="fight" type="button">Fight this denial</button>
+  <button class="linkbtn" id="home" type="button">Your insurance</button>
+  <button class="btn quiet" id="fight" type="button">Fight this denial</button>
+  <button class="btn" id="full" type="button">Start full flow</button>
 </header>
 
-<div class="app">
+<div class="app" id="app">
   <div class="head" id="head"></div>
 
-  <main class="main">
-    <nav class="journey" id="journey" aria-label="Appeal progress"></nav>
+  <main class="main" id="main">
+    <section id="policies" class="hidden" aria-label="Your policies"></section>
+    <section class="panel hidden" id="accident" aria-labelledby="acc-h">
+      <h2 id="acc-h">Create a claim: what happened?</h2>
+      <p class="sub">Health policy, Aetna Choice POS II (simulated). Leave a field blank and the agent reads it from the clinic's bill in your inbox. Nothing is filed until you approve.</p>
+      <div class="cf">
+        <label class="wide">Accident / incident details<textarea id="aIncident">Cycling accident on 2 Sep 2026: fell on my left side on Mile End Road. Lower back pain radiating down my left leg; GP referred me for an MRI after 6 weeks of physio.</textarea></label>
+        <label>Service<input id="aService" placeholder="Read from the clinic's bill"></label>
+        <label>Date of service<input id="aDate" placeholder="Read from the clinic's bill (YYYY-MM-DD)"></label>
+        <label>Provider<input id="aProvider" value="Eastside Imaging Center"></label>
+        <label>Amount billed<input id="aAmount" placeholder="Read from the clinic's bill"></label>
+      </div>
+      <div class="approve">
+        <button class="btn" id="aGo" type="button">Start the claim with the agent</button>
+        <button class="btn quiet" id="aCancel" type="button">Cancel</button>
+      </div>
+    </section>
+    <nav class="journey" id="journey" aria-label="Claim and appeal progress"></nav>
     <div class="hero" id="live" aria-live="polite"></div>
     <section class="panel hidden hero" id="filedPanel" aria-labelledby="filed-h">
       <h2 id="filed-h">Appeal status</h2>
@@ -363,6 +427,7 @@ footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;col
       </div>
     </section>
     <div class="col">
+      <section class="panel hidden" id="billPanel" aria-labelledby="bill-h"></section>
       <section class="panel denial hidden" id="denial" aria-labelledby="denial-h"></section>
       <section class="panel hidden" id="grid" aria-labelledby="grid-h"></section>
       <section class="panel" id="claimPanel" aria-labelledby="claim-h">
@@ -415,7 +480,18 @@ const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.pro
 // only touch the DOM when the markup changed, so open disclosures, focus and links survive the 1.5 s poll
 const setHTML = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
 const ORDER = ["read", "criteria", "rules", "draft", "approve", "file", "status"];
+const FULL_ORDER = ["intake", "claim_review", "claim_submit", "email", "watch", ...ORDER];  // bill -> claim -> appeal
+const keysFor = s => s.mode === "full" ? FULL_ORDER : ORDER;
+const YOU = ["approve", "claim_review"];  // 'running' here means waiting for the customer
+const NAMES = { read: "Find the denial in your inbox and read it", criteria: "Find the insurer's published coverage criteria",
+  rules: "Find the insurer's published appeal rules", draft: "Match medical records and draft the appeal", approve: "You review and approve",
+  file: "File the appeal in the portal", status: "Follow up on the appeal status", intake: "Read the clinic's bill in your inbox",
+  claim_review: "You review the new claim", claim_submit: "Send the claim in the portal", email: "Email the claim confirmation",
+  watch: "Watch the claim until the insurer decides" };
 const DOING = {
+  intake: "Signing in to your mailbox and reading the itemised bill from Eastside Imaging Center: service, date, provider and amount.",
+  email: "Emailing the claim number and your accident summary to the insurer's claims desk from your mailbox (simulated).",
+  watch: "Checking the claim in the insurer's portal until a decision is posted, about every 20 seconds.",
   read: "Signing in to your mailbox, finding the insurer's email, then reading the denial and its reason code in the portal.",
   criteria: "Searching the public web for the insurer's own published coverage policy for this service.",
   draft: "Matching your medical records to each criterion in the policy, then drafting the appeal.",
@@ -424,7 +500,7 @@ const DOING = {
   status: "Checking the appeal in the portal until the insurer posts a decision.",
   claim_submit: "Filling in and sending your approved claim in the insurer's portal.",
 };
-const H_KEYS = ["read", "criteria", "rules", "file", "status", "claim_submit"];  // steps an H agent drives in a browser
+const H_KEYS = ["intake", "claim_submit", "email", "watch", "read", "criteria", "rules", "file", "status"];  // steps an H agent drives in a browser
 const LANE = { criteria: "Aetna coverage policy", rules: "Aetna appeal rules" };
 const SVG = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const JI = {  // journey icons: one line set, one stroke width
@@ -435,6 +511,8 @@ const JI = {  // journey icons: one line set, one stroke width
   letter: SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
   you: SVG('<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M15.5 11.5l2 2 4-4"/>'),
   filed: SVG('<path d="M21 3L10 14"/><path d="M21 3l-6.5 18-4.5-7-7-4.5z"/>'),
+  watch: SVG('<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+  denied: SVG('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12.5l5 5M15 12.5l-5 5"/>'),
   won: SVG('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
   lock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
 };
@@ -452,21 +530,43 @@ const ICON = {
   out: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7 9M11 9.5V13H3V5h3.5"/></svg>',
 };
 const isWin = st => st === "Overturned - claim approved";  // exact schema value, never a regex on free text
+const PAID = "Paid, no appeal needed";  // server's outcome value for an approved claim
 
-let letterTouched = false, editing = false, last = null;
+let letterTouched = false, editing = false, last = null, home = false, accident = false;
 const since = {};
 
-/* ---------- mock mode: ?mock=investigating|review|filed|overturned renders a fixture, never calls the API ---------- */
+/* ---------- mock mode: ?mock=<name> renders a fixture, never calls the API ---------- */
 const MOCKS = ["investigating", "review", "filed", "overturned"];
+const FULL_MOCKS = ["policies", "full-accident", "full-intake", "full-claim-review", "full-watching", "full-denied"];
+const ALL_MOCKS = [...FULL_MOCKS, ...MOCKS];  // arrow keys walk the whole story
 let mock = new URLSearchParams(location.search).get("mock");
-if (!MOCKS.includes(mock)) mock = null;
+if (!ALL_MOCKS.includes(mock)) mock = null;
 let REAL_RUN = null;
 if (mock) fetch("/mock_run.json").then(r => r.ok ? r.json() : null).then(j => { REAL_RUN = j; if (j) goMock(mock); }).catch(() => {});
 
+const BILL = { service: "MRI lumbar spine without contrast (CPT 72148)", date_of_service: "2026-10-14", provider: "Eastside Imaging Center",
+  amount: "$1,240.00", incident: "Cycling accident on 2 Sep 2026: fell on my left side on Mile End Road. Lower back pain radiating down my left leg; GP referred me for an MRI after 6 weeks of physio." };
+function fullFixture(name) {
+  const at = FULL_MOCKS.indexOf(name) - 2;  // -2 policies, -1 accident form, 0 intake ... 3 denied
+  const plan = [
+    { intake: "running" },
+    { intake: "done", claim_review: "running" },
+    { intake: "done", claim_review: "done", claim_submit: "done", email: "done", watch: "running" },
+    { intake: "done", claim_review: "done", claim_submit: "done", email: "done", watch: "done", read: "running" },
+  ][at] || {};
+  const noSession = ["claim_review", "approve", "draft"];
+  const steps = Object.fromEntries(FULL_ORDER.map(k => { const status = plan[k] || "waiting", live = status !== "waiting" && !noSession.includes(k);
+    return [k, { name: NAMES[k], status, session: live ? "ses_" + k : null, view: live ? "https://agents.hcompany.ai/live/demo-session" : null, error: null }]; }));
+  const t0 = Date.now() / 1000 - 60, watch = at === 2 ? [{ t: t0, status: "Submitted" }] : at === 3 ? ["Submitted", "Submitted", "Denied"].map((st, i) => ({ t: t0 + 22 * i, status: st })) : [];
+  return { mode: at >= 0 ? "full" : "appeal", steps, claim: { details: at >= 1 ? BILL : null, claim_number: at >= 2 ? "CLM-20481" : null },
+    watch, claim_status: watch.length ? watch[watch.length - 1].status : null, outcome: null,
+    facts: null, criteria: null, rules: null, evidence: [], letter: null, confirmation: null, appeal_status: null, agent_seconds: 0 };
+}
 function fixture(name) {
+  if (FULL_MOCKS.includes(name)) return fullFixture(name);
   const at = MOCKS.indexOf(name);
   const view = "https://agents.hcompany.ai/live/demo-session";
-  const st = (k, status) => ({ name: {read:"Find the denial in your inbox and read it",criteria:"Find the insurer's published coverage criteria",rules:"Find the insurer's published appeal rules",draft:"Match medical records and draft the appeal",approve:"You review and approve",file:"File the appeal in the portal",status:"Follow up on the appeal status"}[k],
+  const st = (k, status) => ({ name: NAMES[k],
     status, session: status === "waiting" || ["draft","approve"].includes(k) ? null : "ses_" + k, view: status === "waiting" || ["draft","approve"].includes(k) ? null : view, error: null });
   const plan = [
     {read:"done",criteria:"running",rules:"running",draft:"waiting",approve:"waiting",file:"waiting",status:"waiting"},
@@ -517,7 +617,7 @@ ${facts.member_name}`;
   };
 }
 function goMock(name) {
-  mock = name; editing = false; letterTouched = false;
+  mock = name; editing = false; letterTouched = false; home = false; accident = name === "full-accident";
   history.replaceState(null, "", "?mock=" + name);
   render(fixture(name));
 }
@@ -525,8 +625,8 @@ function goMock(name) {
 // mock only: arrow keys step through the four states (for recording), ignored while typing in the letter
 document.addEventListener("keydown", e => {
   if (!mock || e.target.closest("textarea") || !["ArrowRight", "ArrowLeft"].includes(e.key)) return;
-  const i = MOCKS.indexOf(mock) + (e.key === "ArrowRight" ? 1 : -1);
-  if (MOCKS[i]) goMock(MOCKS[i]);
+  const i = ALL_MOCKS.indexOf(mock) + (e.key === "ArrowRight" ? 1 : -1);
+  if (ALL_MOCKS[i]) goMock(ALL_MOCKS[i]);
 });
 
 /* ---------- actions ---------- */
@@ -538,7 +638,24 @@ async function post(url, body) {
   } catch (e) { showNotice("Could not reach the Overturn server."); }
 }
 function showNotice(t) { const n = $("notice"); if (n) n.textContent = t; }
-$("fight").onclick = () => mock ? goMock(mock === "investigating" ? "review" : "investigating") : (letterTouched = false, editing = false, post("/api/run"));
+$("fight").onclick = () => mock ? goMock(mock === "investigating" ? "review" : "investigating") : (letterTouched = false, editing = false, home = false, post("/api/run"));
+const openAccident = () => { if (mock) return goMock("full-accident"); home = true; accident = true; if (last) render(last); $("aIncident").focus(); };
+$("full").onclick = openAccident;
+$("home").onclick = () => { if (mock) return goMock("policies"); home = true; accident = false; if (last) render(last); };
+$("aCancel").onclick = () => { accident = false; if (mock) return goMock("policies"); if (last) render(last); };
+const ACC_FIELDS = { incident: "aIncident", service: "aService", date_of_service: "aDate", provider: "aProvider", amount: "aAmount" };
+$("aGo").onclick = () => {
+  if (mock) return goMock("full-intake");
+  home = false; accident = false; letterTouched = false; editing = false;
+  post("/api/full", Object.fromEntries(Object.entries(ACC_FIELDS).map(([k, id]) => [k, $(id).value.trim()])));
+};
+// buttons inside re-rendered markup (hero card, claim panel, policy card) are handled here
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-act]");
+  if (!b) return;
+  if (b.dataset.act === "claimGo") mock ? goMock("full-watching") : post("/api/claim/approve");
+  if (b.dataset.act === "newClaim") openAccident();
+});
 $("approve").onclick = () => mock ? goMock("filed") : (editing = false, post("/api/approve", { letter: $("letter").value }));
 $("recheck").onclick = () => mock ? goMock(mock) : post("/api/check");
 $("overturn").onclick = () => mock ? goMock("overturned") : post("/api/demo/overturn");
@@ -592,10 +709,12 @@ function typeset(text, cites) {
 }
 
 /* ---------- render ---------- */
-function headCopy(s, steps) {
-  const f = s.facts, any = ORDER.some(k => steps[k].status !== "waiting");
-  const failed = ORDER.find(k => steps[k].status === "failed");
-  if (failed) return { h: "The agent stopped", l: `${steps[failed].name} failed. The error is shown next to that step. Fix the cause, then fight the denial again.` };
+function headCopy(s, steps, keys) {
+  const f = s.facts, any = ORDER.some(k => steps[k].status !== "waiting"), cl = s.claim || {}, d = cl.details;
+  if (showHome(s)) return { h: "Your insurance", l: "Jordan Ellis · four policies (simulated). Create a claim and the agent reads the bill, files the claim, watches it, and fights a denial for you. Nothing is filed until you approve." };
+  const failed = keys.find(k => steps[k].status === "failed");
+  if (failed) return { h: "The agent stopped", l: `${steps[failed].name} failed. The error is shown next to that step. Fix the cause, then start again.` };
+  if (s.outcome === PAID) return { win: true, h: PAID, l: `Your insurer approved claim ${cl.claim_number || ""}. There is nothing to appeal.` };
   if (isWin(s.appeal_status)) return { win: true, h: s.appeal_status, l: f ? `Your insurer reversed the ${f.reason_code} denial on appeal ${s.confirmation}. The claim for ${f.service} on ${f.date_of_service} is now covered.` : `Appeal ${s.confirmation} was decided in your favour.` };
   if (s.confirmation) return { h: "Appeal filed", l: "Your insurer has the appeal. The agent checks the portal and reports the decision here." };
   if (steps.file.status === "running") return { h: "Filing your appeal", l: "The agent is submitting your approved letter in the insurer's portal." };
@@ -603,35 +722,50 @@ function headCopy(s, steps) {
     const n = s.evidence.filter(e => e.met).length;
     return { h: "Your appeal is ready for review", l: `Your records meet ${n} qualifying ${n === 1 ? "criterion" : "criteria"} in the insurer's published policy, and any one is enough. Read the letter, edit it if you like, then approve it. Nothing is filed until you do.` };
   }
-  if (any) return { h: "Building your appeal", l: "The agent is reading your denial, then finding the insurer's own coverage policy to argue against it." };
+  if (any) return { h: s.mode === "full" ? "Claim denied: building your appeal" : "Building your appeal", l: "The agent is reading your denial, then finding the insurer's own coverage policy to argue against it." };
+  if (s.mode === "full") {
+    if (steps.watch.status === "running") return { h: "Watching your claim", l: `Claim ${cl.claim_number} is filed. The agent checks the portal until the insurer decides (${s.watch.length} ${s.watch.length === 1 ? "check" : "checks"} so far).` };
+    if (["claim_submit", "email"].some(k => steps[k].status === "running")) return { h: "Filing your claim", l: "The agent is submitting your approved claim in the insurer's portal, then emailing the confirmation." };
+    if (steps.claim_review.status === "running" && d) return { h: "Your claim is ready to file", l: `The agent read the bill from ${d.provider}. Check the details, then approve. Nothing is filed until you do.` };
+    if (steps.intake.status === "running") return { h: "Reading your bill", l: "The agent is signing in to your mailbox to read the clinic's itemised bill." };
+  }
   return { h: "Fight a denied claim", l: "Overturn reads your denial, finds the insurer's published coverage policy, and drafts an appeal from your medical records. Nothing is filed until you approve." };
 }
 
+const showHome = s => home || keysFor(s).every(k => s.steps[k].status === "waiting");
 function render(s) {
   last = s;
-  const steps = s.steps, f = s.facts;
-  ORDER.forEach(k => { if (steps[k].status === "running") since[k] = since[k] || (mock ? Date.now() - 84000 : Date.now()); else delete since[k]; });
+  const steps = s.steps, f = s.facts, keys = keysFor(s), atHome = showHome(s);
+  $("app").classList.toggle("home", atHome);
+  $("main").classList.toggle("home", atHome);
+  $("policies").classList.toggle("hidden", !atHome);
+  $("accident").classList.toggle("hidden", !(atHome && accident));
+  if (atHome) setHTML($("policies"), policiesHtml(s));
+  keys.forEach(k => { if (steps[k].status === "running") since[k] = since[k] || (mock ? Date.now() - 84000 : Date.now()); else delete since[k]; });
 
   // header
-  const c = headCopy(s, steps);
+  const c = headCopy(s, steps, keys);
   $("head").classList.toggle("win", !!c.win);
   setHTML($("head"), (c.win ? `<div class="seal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>` : "")
     + `<h1>${esc(c.h)}</h1><p class="lede">${esc(c.l)}</p><p class="notice" id="notice" role="status"></p>`);
-  setHTML($("case"), f ? `<span>Claim <b>${esc(f.claim_id)}</b></span><span>${esc(f.member_name)}</span><span>${esc(f.plan)}</span>` : "");
+  const cn = f ? f.claim_id : (s.claim || {}).claim_number;
+  setHTML($("case"), cn || f ? `<span>Claim <b>${esc(cn)}</b></span><span>Jordan Ellis</span><span>${esc(f ? f.plan : "Aetna Choice POS II (simulated)")}</span>` : "");
 
   // journey + hero: the agent's own screen while an H step runs, otherwise what needs you
   setHTML($("journey"), journeyHtml(s));
   const running = heroKeys(steps);
   let hero = "";
   if (running.length) hero = screensHtml(running, steps);
-  else if (steps.approve.status === "running") {
+  else if (s.mode === "full" && steps.claim_review.status === "running" && s.claim.details) {
+    const d = s.claim.details;
+    hero = `<div class="turn"><span class="ic">${JI.you}</span><div><h2>Your turn: approve the claim</h2>
+      <p>${esc(d.service)} · ${esc(d.date_of_service)} · ${esc(d.provider)} · <b>${esc(d.amount)}</b>. Read from the clinic's bill. The agent files it only after you approve.</p></div>
+      <button class="btn" type="button" data-act="claimGo">Approve and file claim</button></div>`;
+  } else if (steps.approve.status === "running") {
     const n = s.evidence.filter(e => e.met).length;
     hero = `<div class="turn"><span class="ic">${JI.you}</span><div><h2>Your turn: review and approve the appeal</h2>
       <p>The agent has paused. Your records meet ${n} of the policy's criteria. Read the letter and its citations, then approve it to file.</p></div>
       <a class="btn" href="#letter-h">Go to the letter</a></div>`;
-  } else if (!ORDER.some(k => steps[k].status !== "waiting")) {
-    hero = `<figure class="bw idle"><div class="chrome"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="addr">${JI.lock}<span>The agent's browser</span></div></div>
-      <div class="vp"><div class="empty"><div><b>The agent's screen appears here</b>Click Fight this denial and watch it sign in, read the denial and find the policy, live.</div></div></div></figure>`;
   }
   const fresh = $("live")._h !== hero;
   setHTML($("live"), hero);
@@ -639,8 +773,8 @@ function render(s) {
   if (fresh && running.length) pollScreens();
 
   // rail
-  const stepsHtml = ORDER.map(k => {
-    const st = steps[k], you = k === "approve" && st.status === "running";
+  const stepsHtml = keys.map(k => {
+    const st = steps[k], you = YOU.includes(k) && st.status === "running";
     const ds = you ? "you" : st.status;
     const label = you ? "Waiting for you" : { waiting: "Not started", running: "In progress", done: "Done", failed: "Failed" }[st.status] || esc(st.status);
     return `<li class="step" data-s="${esc(ds)}"${st.status === "running" ? ' aria-current="step"' : ""}><span class="mk" aria-hidden="true">${ICON[st.status] || ""}</span><div>
@@ -651,7 +785,10 @@ function render(s) {
   setHTML($("rail"), (f ? `<div class="claim"><div class="id">Claim ${esc(f.claim_id)}</div><div class="svc">${esc(f.service)}</div>
     <dl class="kv"><dt>CPT</dt><dd>${esc(f.cpt_code)}</dd><dt>Date of service</dt><dd>${esc(f.date_of_service)}</dd>
     <dt>Denial</dt><dd>${isWin(s.appeal_status) ? "Reversed" : esc(f.reason_code)}</dd><dt>Appeal window</dt><dd>${esc(f.appeal_deadline_days)} days</dd>
-    ${f.email_subject ? `<dt>Found in inbox</dt><dd>${esc(f.email_subject)}</dd>` : ""}</dl></div>` : "")
+    ${f.email_subject ? `<dt>Found in inbox</dt><dd>${esc(f.email_subject)}</dd>` : ""}</dl></div>`
+    : s.claim && s.claim.details ? `<div class="claim"><div class="id">${s.claim.claim_number ? "Claim " + esc(s.claim.claim_number) : "New claim"}</div><div class="svc">${esc(s.claim.details.service)}</div>
+    <dl class="kv"><dt>Date of service</dt><dd>${esc(s.claim.details.date_of_service)}</dd><dt>Billed</dt><dd>${esc(s.claim.details.amount)}</dd>
+    <dt>Status</dt><dd>${esc(s.claim_status || (s.claim.claim_number ? "Submitted" : "Not filed"))}</dd></dl></div>` : "")
     + `<h2>Steps</h2><ol class="steps">${stepsHtml}</ol>`);
 
   // appeal status
@@ -661,7 +798,8 @@ function render(s) {
     $("astatus").textContent = s.appeal_status || "Checking";
     $("astatus").classList.toggle("ok", isWin(s.appeal_status));
     const secs = Math.round(s.agent_seconds || 0);
-    $("took").textContent = secs ? `${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, "0")}s of agent work · 1 click from you` : "";
+    $("took").textContent = secs ? `${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, "0")}s of agent work · ${s.mode === "full" ? 2 : 1} clicks from you`.replace("1 clicks", "1 click") : "";
+    $("took").previousElementSibling.textContent = s.mode === "full" ? "Bill to filed appeal" : "Denial to filed appeal";
   }
 
   // denial
@@ -716,8 +854,10 @@ function render(s) {
       ${s.criteria ? `<li><span></span><div>Source: <a href="${esc(safeUrl(s.criteria.source_url))}" target="_blank" rel="noopener">${esc(s.criteria.source_title)}</a></div></li>` : ""}</ol>` : "");
   }
 
+  renderBill(s);
   renderClaim(s);
-  $("fight").disabled = ORDER.some(k => steps[k].status === "running") && steps.approve.status !== "running";
+  const agentBusy = keys.some(k => steps[k].status === "running" && !YOU.includes(k));
+  $("fight").disabled = $("full").disabled = agentBusy;
   tickTimers();
 }
 
@@ -737,7 +877,19 @@ function journeyHtml(s) {
   const lane = k => { const ls = jstate(st(k)); return `<div class="jlane" data-s="${ls}"><span class="jdot">${JI[k === "criteria" ? "policy" : "rules"]}<span class="jb">${ls === "failed" ? ICON.failed : ICON.done}</span></span><span><span class="jl">${LANE[k]}</span><span class="js">${JLABEL[ls]}</span></span></div>`; };
   const lanesDone = st("criteria") === "done" && st("rules") === "done";
   const approve = st("approve") === "running" ? "you" : jstate(st("approve"));
+  const full = s.mode === "full", cs = s.claim_status;
+  const filing = ["claim_submit", "email"].find(k => st(k) === "running");
+  const claimN = st("claim_review") === "running" ? "you" : filing ? "live" : ["claim_review", "claim_submit", "email"].some(k => st(k) === "failed") ? "failed" : st("email") === "done" ? "done" : "waiting";
+  const checks = (s.watch || []).length, decided = cs === "Denied" || cs === "Approved";
+  const claimPhase = full ? [
+    node("inbox", "Bill email", jstate(st("intake"))), line(st("intake") === "done"),
+    node("you", "File claim", claimN, claimN === "you" ? "You approve" : filing === "email" ? "Emailing confirmation" : filing ? "Filing" : null), line(claimN === "done"),
+    node("watch", "Watching claim", jstate(st("watch")), checks && !decided ? `Check ${checks}: ${s.claim_status}` : null), line(decided),
+    node(cs === "Approved" ? "won" : "denied", cs === "Approved" ? "Paid" : "Denied", decided ? "done" : "waiting", cs === "Approved" ? "No appeal needed" : decided ? "Appeal starts" : null),
+    `<li class="jphase" aria-hidden="true"></li>`,
+  ] : [];
   const nodes = [
+    ...claimPhase,
     node("inbox", "Inbox", inbox), line(inbox === "done"),
     node("portal", "Insurer portal", portal), line(portal === "done"),
     `<li class="jlanes${portal === "done" ? " on" : ""}${lanesDone ? " out" : ""}">${lane("criteria")}${lane("rules")}</li>`, line(lanesDone),
@@ -746,9 +898,11 @@ function journeyHtml(s) {
     node("filed", "Filed", jstate(st("file"))), line(st("file") === "done"),
     node("won", "Overturned", result, result === "pending" ? s.appeal_status || "Awaiting decision" : null),
   ];
-  const labels = { read: inPortal ? "Insurer portal" : "Inbox", criteria: LANE.criteria, rules: LANE.rules, draft: "Drafting the letter", file: "Filing the appeal", status: "Checking for a decision" };
-  const now = ORDER.filter(k => st(k) === "running").map(k => k === "approve" ? "Your turn to approve" : labels[k]);
-  return `<ol class="jr">${nodes.join("")}</ol><p class="jnow">${now.length ? `Now: <b>${esc(now.join(" and "))}</b>` : win ? "<b>Overturned.</b> The claim is approved." : s.confirmation ? `Filed. ${esc(s.appeal_status || "Awaiting decision")}` : "Not started"}</p>`;
+  const labels = { read: inPortal ? "Insurer portal" : "Inbox", criteria: LANE.criteria, rules: LANE.rules, draft: "Drafting the letter", file: "Filing the appeal", status: "Checking for a decision",
+    intake: "Reading the bill", claim_review: "Your turn to approve the claim", claim_submit: "Filing the claim", email: "Emailing the confirmation", watch: "Watching the claim" };
+  const now = keysFor(s).filter(k => st(k) === "running").map(k => k === "approve" ? "Your turn to approve" : labels[k]);
+  $("journey").classList.toggle("full", full);
+  return `<ol class="jr">${nodes.join("")}</ol><p class="jnow">${now.length ? `Now: <b>${esc(now.join(" and "))}</b>` : win ? "<b>Overturned.</b> The claim is approved." : s.outcome === PAID ? `<b>${PAID}.</b>` : s.confirmation ? `Filed. ${esc(s.appeal_status || "Awaiting decision")}` : "Not started"}</p>`;
 }
 
 /* ---------- the agent's screen ---------- */
@@ -768,6 +922,7 @@ function screensHtml(keys, steps) {
   const k = keys[0], st = steps[k], view = st.view ? safeUrl(st.view) : null;
   return `<div class="screens">${fig(k)}<div class="side"><span class="tag">The agent is using the browser now</span><h2>${esc(st.name)}</h2><p>${esc(DOING[k] || "")}</p>
     <dl><dt>Time</dt><dd class="elapsed" data-since="${k}"></dd><dt>Page</dt><dd id="scr-title-${k}">Loading</dd></dl>
+    ${k === "watch" ? watchHtml(last) : ""}
     ${view ? `<a class="replay" href="${esc(view)}" target="_blank" rel="noopener">Watch full replay ${ICON.out}</a>` : ""}</div></div>`;
 }
 function paintScreen(k) {
@@ -804,8 +959,8 @@ async function pollScreens() {
     const id = last.steps[k].session || "";
     let meta;
     if (mock) {
-      const frames = MOCK_SCREENS[k];
-      if (!frames) return;
+      const frames = MOCK_SCREENS[k];  // steps without captured frames get a neutral placeholder, never a fake screen
+      if (!frames) return emptyScreen(k, "No captured screen for this step", "This replay has no screenshots for this step. In a live run the agent's browser shows here.");
       const [file, url, cursor] = frames[mockFrame % frames.length];
       meta = { n: mockFrame % frames.length, url, title: url, cursor, viewport: [1200, 1200], src: `/mock_frames/${file}.png` };
     } else {
@@ -827,7 +982,46 @@ async function pollScreens() {
 setInterval(pollScreens, 1500);
 addEventListener("resize", () => Object.keys(scr).forEach(paintScreen));
 
+function watchHtml(s) {
+  const w = (s && s.watch) || [], t = x => new Date(x * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const live = s && s.steps.watch && s.steps.watch.status === "running";
+  if (!w.length && !live) return "";
+  const chips = w.map((c, i) => `<li data-s="${esc(c.status)}"><b>${esc(c.status)}</b><span>Check ${i + 1} · ${esc(t(c.t))}</span></li>`);
+  if (live) chips.push(`<li class="next"><b>Processing</b><span>${w.length ? "Next check soon" : "First check running"}</span></li>`);
+  return `<ol class="wt" aria-label="Claim status checks">${chips.join('<li class="arrow" aria-hidden="true">→</li>')}</ol>`;
+}
+function renderBill(s) {
+  const cl = s.claim || {}, d = cl.details, show = s.mode === "full" && !!d;
+  $("billPanel").classList.toggle("hidden", !show);
+  if (!show) return;
+  const review = s.steps.claim_review.status === "running", em = s.steps.email.status;
+  setHTML($("billPanel"), `<h2 id="bill-h">Your claim</h2><p class="sub">Read by the agent from Eastside Imaging Center's bill in your inbox</p>
+    <dl class="kv" style="margin-top:16px"><dt>Service</dt><dd>${esc(d.service)}</dd><dt>Date of service</dt><dd>${esc(d.date_of_service)}</dd>
+    <dt>Provider</dt><dd>${esc(d.provider)}</dd><dt>Amount billed</dt><dd>${esc(d.amount)}</dd>
+    ${cl.claim_number ? `<dt>Claim number</dt><dd>${esc(cl.claim_number)}</dd>` : ""}${s.claim_status ? `<dt>Status</dt><dd>${esc(s.claim_status)}</dd>` : ""}</dl>
+    ${d.incident ? `<p class="qlab">What happened</p><p class="quote">${esc(d.incident)}</p>` : ""}
+    ${em === "done" ? `<p class="sub" style="margin-top:12px">Confirmation emailed to claims@aetna.example (simulated) from your mailbox.</p>` : ""}
+    ${watchHtml(s)}
+    ${review ? `<div class="approve"><button class="btn" type="button" data-act="claimGo">Approve and file claim</button><p>Nothing is filed until you approve.</p></div>` : ""}`);
+}
+const POLICIES = [  // synthetic customer, every policy simulated
+  { kind: "Health", name: "Aetna Choice POS II (simulated)", rows: [["Member", "W448210533"], ["Coverage", "Medical, imaging, physio · in-network"], ["Renews", "2027-01-01"]],
+    bars: [["Deductible met", 1050, 1500], ["Out-of-pocket met", 1425, 6000]], claim: true },
+  { kind: "Auto", name: "Northfield Auto (simulated)", rows: [["Policy", "NA-552019"], ["Coverage", "Comprehensive · 2019 Honda Civic"], ["Renews", "2027-03-14"]] },
+  { kind: "Home", name: "Harbor Home (simulated)", rows: [["Policy", "HH-310877"], ["Coverage", "Dwelling $420,000 · contents $90,000"], ["Renews", "2027-06-02"]] },
+  { kind: "Travel", name: "Atlas Travel (simulated)", rows: [["Policy", "AT-77104"], ["Coverage", "Annual multi-trip · medical to $1M"], ["Renews", "2027-02-20"]] },
+];
+const usd = n => "$" + n.toLocaleString("en-US");
+function policiesHtml(s) {
+  const cl = s.claim || {}, open = cl.claim_number && s.outcome !== PAID && !isWin(s.appeal_status) ? 1 : 0;
+  return `<div class="pols">${POLICIES.map(p => `<article class="pol"><div class="kind"><span>${p.kind}</span><span class="sim">Simulated</span></div><h3>${esc(p.name)}</h3>
+    <dl class="kv">${p.rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}<dt>Open claims</dt><dd>${p.claim ? open : 0}</dd></dl>
+    ${(p.bars || []).map(([l, v, max]) => `<div class="bar"><div class="lbl"><span>${l}</span><b>${usd(v)} of ${usd(max)}</b></div><div class="tr"><i style="width:${Math.round(100 * v / max)}%"></i></div></div>`).join("")}
+    ${p.claim ? `<button class="btn" type="button" data-act="newClaim">Create a claim</button>` : ""}</article>`).join("")}</div>`;
+}
+
 function renderClaim(s) {
+  $("claimPanel").classList.toggle("hidden", s.mode === "full");  // the full flow owns the claim
   const none = { status: "waiting" }, review = s.steps.claim_review || none, sub = s.steps.claim_submit || none;
   const c = s.claim || {}, d = c.details, waiting = review.status === "running", sending = sub.status === "running";
   Object.values(CLAIM_FIELDS).forEach(id => { $(id).disabled = waiting || sending; });

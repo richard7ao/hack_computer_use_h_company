@@ -15,7 +15,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from agent import screens, steps
 from agent.letter import draft_letter, match_evidence
@@ -32,9 +32,16 @@ STEP_NAMES = {
 # The new-claim flow lives beside the appeal pipeline: same step records (so run_h and busy() cover it), but the
 # dashboard's appeal rail only shows STEP_NAMES.
 CLAIM_STEP_NAMES = {
+    "intake": "Read the clinic's bill in your inbox",
     "claim_review": "You review the new claim",
     "claim_submit": "Send the claim in the portal",
+    "email": "Email the claim confirmation",
+    "watch": "Watch the claim until the insurer decides",
 }
+WATCH_CHECKS = 4  # check sessions before giving up on a decision
+WATCH_INTERVAL_S = 20.0  # wait between checks; the portal decides ADJUDICATE_AFTER_S (45 s) after submission
+DECIDED = {"Denied", "Approved"}
+PAID = "Paid, no appeal needed"
 WAITING_ON_YOU = {"approve", "claim_review"}  # 'running' here means waiting for the customer, not an agent
 
 app = FastAPI(title="Overturn", docs_url=None, redoc_url=None, openapi_url=None)
@@ -43,14 +50,16 @@ lock = threading.Lock()
 state: dict[str, Any] = {}
 
 
-def reset_state() -> None:
+def reset_state(mode: str = "appeal") -> None:
     with lock:
+        run_id = state.get("run_id", 0) + 1
         state.clear()
         state.update(
-            run_id=state.get("run_id", 0) + 1 if state else 1,
+            run_id=run_id, mode=mode,  # 'full' = bill -> claim -> watch -> appeal; 'appeal' starts at the denial
             steps={k: {"name": v, "status": "waiting", "session": None, "view": None, "error": None}
                    for k, v in {**STEP_NAMES, **CLAIM_STEP_NAMES}.items()},
             claim={"details": None, "claim_number": None},
+            watch=[], claim_status=None, outcome=None,  # full flow: each status check, the latest one, and the end
             facts=None, criteria=None, rules=None, evidence=[], letter=None, confirmation=None, appeal_status=None,
             agent_seconds=0.0,  # measured H agent time up to the filed appeal; excludes time waiting on you
         )
@@ -69,11 +78,13 @@ def set_step(key: str, **fields: Any) -> None:
         state["steps"][key].update(fields)
 
 
-READ_ONLY = {"read", "criteria", "rules", "status"}  # safe to retry: they never change anything in the portal
+READ_ONLY = {"read", "criteria", "rules", "status", "intake", "watch"}  # safe to retry: they change nothing
 RETRIES = 1
+TIMED = {"read", "criteria", "rules", "file", "intake", "claim_submit", "email", "watch"}  # H time on the way to filing
 
 
-def run_h(key: str, fn: Any, *args: Any) -> Any:
+def run_h(key: str, fn: Any, *args: Any, finish: bool = True) -> Any:
+    """finish=False leaves the step 'running' (so busy() stays true) for a caller that hands over with handoff()."""
     set_step(key, status="running", error=None)
     started = time.monotonic()
     attempts = 1 + (RETRIES if key in READ_ONLY else 0)
@@ -87,11 +98,19 @@ def run_h(key: str, fn: Any, *args: Any) -> Any:
                 continue
             set_step(key, status="failed", error=str(exc))
             raise
-    set_step(key, status="done")
-    if key in ("read", "criteria", "rules", "file"):
+    if finish:
+        set_step(key, status="done")
+    if key in TIMED:
         with lock:
             state["agent_seconds"] += time.monotonic() - started
     return result
+
+
+def handoff(done: str, nxt: str) -> None:
+    """Mark one step done and the next running in one critical section, so no run can start in between."""
+    with lock:
+        state["steps"][done]["status"] = "done"
+        state["steps"][nxt].update(status="running", error=None)
 
 
 def investigate() -> None:
@@ -145,9 +164,49 @@ def check() -> None:
 
 def submit_new_claim(details: steps.ClaimDetails, approval: steps.Approval) -> None:
     code = portal_operator("/reviewer/grant-claim")["claim_code"]
-    result = run_h("claim_submit", steps.submit_claim, details, approval, code)
+    with lock:
+        full = state["mode"] == "full"
+    result = run_h("claim_submit", steps.submit_claim, details, approval, code, finish=not full)
     with lock:
         state["claim"]["claim_number"] = result.claim_number
+    if full:
+        handoff("claim_submit", "email")
+        run_h("email", steps.send_confirmation, result.claim_number, details, approval, finish=False)
+        handoff("email", "watch")
+        watch_claim(result.claim_number)
+
+
+def intake(incident: dict[str, str]) -> None:
+    """Full flow, step 1: the bill gives the facts; anything the customer typed in the accident form is kept."""
+    def read_and_merge(on_start: Any = None) -> steps.ClaimDetails:  # inside run_h, so a bad merge shows on the step
+        bill = steps.read_bill(on_start=on_start)
+        return steps.ClaimDetails(**{**bill.model_dump(), **{k: v for k, v in incident.items() if v}})
+
+    details = run_h("intake", read_and_merge)
+    with lock:
+        state["claim"] = {"details": details.model_dump(), "claim_number": None}
+        state["steps"]["claim_review"].update(status="running", error=None)
+
+
+def watch_claim(claim_number: str) -> None:
+    """Poll the claim until the insurer decides; the step stays 'running' through the waits so no run can start."""
+    for i in range(WATCH_CHECKS):
+        if i:
+            time.sleep(WATCH_INTERVAL_S)
+        status = run_h("watch", steps.check_claim, claim_number, finish=False).status
+        with lock:
+            state["watch"].append({"t": time.time(), "status": status})
+            state["claim_status"] = status
+        if status == "Denied":
+            handoff("watch", "read")  # straight into the appeal pipeline
+            investigate()
+            return
+        if status == "Approved":
+            with lock:
+                state["outcome"] = PAID
+            set_step("watch", status="done")
+            return
+    set_step("watch", status="failed", error=f"The insurer had not decided after {WATCH_CHECKS} checks. Try again later.")
 
 
 def background(fn: Any, *args: Any) -> None:
@@ -248,16 +307,36 @@ def portal_reachable() -> bool:
         return False
 
 
-@app.post("/api/run")
-def run() -> dict[str, bool]:
+def start(mode: str, fn: Any, *args: Any) -> dict[str, bool]:
     with lock:
         if busy():
             raise HTTPException(409, "A run is already in progress")
     if not portal_reachable():
         raise HTTPException(503, f"The insurer portal at {steps.portal_url()} is unreachable; restart the tunnel.")
-    reset_state()
-    background(investigate)
+    reset_state(mode)
+    background(fn, *args)
     return {"started": True}
+
+
+@app.post("/api/run")
+def run() -> dict[str, bool]:
+    return start("appeal", investigate)
+
+
+class FullBody(BaseModel):
+    """The accident form. Blank fields are read from the clinic's bill by the intake agent."""
+
+    incident: str = Field(default="", max_length=1000)
+    service: str = Field(default="", max_length=200)
+    date_of_service: str = Field(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$")
+    provider: str = Field(default="", max_length=200)
+    amount: str = Field(default="", max_length=40)
+
+
+@app.post("/api/full")
+def run_full(body: FullBody | None = None) -> dict[str, bool]:
+    fields = {k: v.strip() for k, v in (body or FullBody()).model_dump().items()}
+    return start("full", intake, fields)
 
 
 class ApproveBody(BaseModel):
@@ -281,6 +360,8 @@ def claim_prepare(body: steps.ClaimDetails) -> dict[str, bool]:
     with lock:
         if busy():
             raise HTTPException(409, "A step is still running")
+        if state["mode"] == "full":  # the full flow's claim is the one on screen; never swap it before approval
+            raise HTTPException(409, "The full flow owns the claim; start an appeal-only run to send a separate claim")
         state["claim"] = {"details": body.model_dump(), "claim_number": None}
         state["steps"]["claim_review"].update(status="running", error=None)
         state["steps"]["claim_submit"].update(status="waiting", session=None, view=None, error=None)
