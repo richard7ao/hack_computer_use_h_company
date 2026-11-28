@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overturn demo v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@400;500&display=block" rel="stylesheet">
+<!-- Demo half v2 (0:24-1:00 of the final video, 36 s). Times below are local: t = 0 is 0:24 of the final video.
+     Every frame is a pure function of time: window.seek(t) sets every style; no transitions, timers or carried state.
+     Rendered by render_demo_v2.py. All footage is real: dashboard screenshots of ?mock=<state> (out/dash_v2/) and the
+     H agent's own screenshots from one live run, with their recorded cursor positions and URLs
+     (out/frames/v2_*/index.json). Speed badges are computed from the frames' real timestamps. -->
+<style>
+:root { --bg:#F6F5F2; --ink:#17181A; --mute:#5E5C57; --line:#DEDBD3; --go:#1F5C46; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); }
+body { font-family: Geist, system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+.scene { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 960px 540px; visibility: hidden; }
+.page { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.page img { position: absolute; left: 0; top: 0; display: block; }
+.hl { position: absolute; border-radius: 6px; border: 2px solid var(--go); background: rgba(31,92,70,.07); transform-origin: 0 50%; }
+.ul { position: absolute; height: 3px; border-radius: 2px; background: var(--go); transform-origin: 0 50%; }
+.tag { position: absolute; padding: 3px 8px 4px; border-radius: 5px; background: var(--go); color: #fff; font-size: 13px; font-weight: 600; line-height: 1; }
+.cursor { position: absolute; left: 0; top: 0; z-index: 10; transform-origin: 0 0; filter: drop-shadow(0 2px 3px rgba(0,0,0,.28)); }
+#fbtn { position: absolute; color: #fff; white-space: nowrap; }
+#fbtn span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); line-height: 1; }
+.win { position: absolute; border-radius: 14px; overflow: hidden; background: #fff;
+       border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 28px 56px -28px rgba(0,0,0,.22); }
+.chrome { position: absolute; left: 0; top: 0; width: 100%; height: 52px; border-bottom: 1px solid var(--line); background: #fff; }
+.light { position: absolute; top: 20px; width: 12px; height: 12px; border-radius: 6px; background: #DEDBD3; }
+.url { position: absolute; left: 92px; top: 10px; height: 32px; border-radius: 8px; background: #F1F0EC; padding: 0 14px;
+       font: 400 15px/32px 'Geist Mono', monospace; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.url b { font-weight: 400; color: var(--ink); }
+.badge { position: absolute; right: 18px; top: 10px; height: 32px; line-height: 32px; font-size: 15px; font-weight: 500; white-space: nowrap; }
+.badge i { display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: var(--go); margin-right: 9px; vertical-align: 1px; }
+.badge span { color: var(--mute); font-weight: 400; }
+.view { position: absolute; left: 0; top: 52px; overflow: hidden; background: #F6F7F4; }
+.lab { position: absolute; top: 66px; font-size: 24px; font-weight: 500; white-space: nowrap; }
+.lab span { font: 400 15px 'Geist Mono', monospace; color: var(--mute); margin-right: 14px; letter-spacing: .02em; }
+#sim { position: absolute; left: 32px; top: 1010px; padding: 9px 14px; border-radius: 8px; background: #fff; border: 1px solid var(--line);
+       font-size: 18px; line-height: 1; color: var(--mute); white-space: nowrap; visibility: hidden; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- dashboard: real screenshots of the Overturn UI (?mock=<state>), filmed by a camera -->
+  <div class="scene" id="S_dash">
+    <div class="page" id="dpage">
+      <img id="d_pol" src="out/dash_v2/policies@2x.png" width="1920">
+      <img id="d_acc" src="out/dash_v2/full-accident@2x.png" width="1920">
+      <img id="d_wat" src="out/dash_v2/full-watching@2x.png" width="1920">
+      <img id="d_den" src="out/dash_v2/full-denied@2x.png" width="1920">
+      <img id="d_rev" src="out/dash_v2/review@2x.png" width="1920">
+      <img id="d_ovr" src="out/dash_v2/overturned@2x.png" width="1920">
+      <div id="dhl"></div>
+      <div id="fbtn"><span id="fb0">Fight this denial</span><span id="fb1">Create a claim</span></div>
+    </div>
+    <svg class="cursor" id="dcur" width="44" height="62" viewBox="-2 -2 26 36"><path d="M1 1 L1 25 L7 19.5 L11 28.5 L15 26.8 L11 18 L19 18 Z" fill="#17181A" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+  </div>
+  <!-- agent's-eye window: the H agent's own screenshots -->
+  <div class="scene" id="S_win"></div>
+  <!-- two agents in parallel: coverage policy and appeal rules (their real runs overlap in time) -->
+  <div class="scene" id="S_duo">
+    <div class="lab" style="left:60px"><span>AGENT 1</span>Aetna coverage policy (CPB 0236)</div>
+    <div class="lab" style="left:980px"><span>AGENT 2</span>Aetna appeal rules</div>
+  </div>
+  <div id="sim">Insurer decision simulated for the demo</div>
+</div>
+<script>
+'use strict';
+const DURATION = 36;
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const fx = n => n.toFixed(3);
+const L = Math.log;
+
+/* closed-form spring step response (same as problem.html); z >= 0.85 keeps overshoot under 1% */
+function S(tau, w, z) {
+  if (tau <= 0) return 0;
+  if (z >= 1) return 1 - Math.exp(-w * tau) * (1 + w * tau);
+  const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * tau) * (Math.cos(wd * tau) + (z * w / wd) * Math.sin(wd * tau));
+}
+/* value that changes target k times = base + k step responses: keys [[t, target, w?, z?], ...] */
+function track(base, keys, dw = 20, dz = 0.88) {
+  let prev = base; const ch = [];
+  for (const [t0, v, w = dw, z = dz] of [...keys].sort((a, b) => a[0] - b[0])) { ch.push([t0, v - prev, w, z]); prev = v; }
+  return t => { let v = base; for (const [t0, d, w, z] of ch) v += d * S(t - t0, w, z); return v; };
+}
+const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+function ctrack(base, keys, w = 24) {
+  const ch = [0, 1, 2].map(i => track(rgb(base)[i], keys.map(([t0, c]) => [t0, rgb(c)[i], w, 1])));
+  return t => `rgb(${ch.map(f => Math.round(clamp(f(t), 0, 255))).join(',')})`;
+}
+const vis = (windows, start = 0) => track(start, windows.flatMap(([a, b]) => [
+  ...(a != null ? [[a, 1, 26, 1]] : []), ...(b != null ? [[b, 0, 50, 1]] : [])]));
+/* cursor path: min-jerk between keys with a slight bow */
+function path(keys) {
+  return t => {
+    for (let i = 0; i < keys.length - 1; i++) {
+      const [t0, x0, y0] = keys[i], [t1, x1, y1] = keys[i + 1];
+      if (t < t0 || t > t1) continue;
+      const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy);
+      if (d < 1e-6) return { x: x0, y: y0 };
+      const u = (t - t0) / (t1 - t0), s = u * u * u * (10 - 15 * u + 6 * u * u);
+      const bow = Math.sin(Math.PI * s) * d * 0.08;
+      return { x: x0 + dx * s - dy / d * bow, y: y0 + dy * s + dx / d * bow };
+    }
+    const k = t < keys[0][0] ? keys[0] : keys[keys.length - 1];
+    return { x: k[1], y: k[2] };
+  };
+}
+const press = clicks => track(0, clicks.flatMap(([a, b]) => [[a, 1, 70, 1], [b, 0, 36, 1]]));
+function applyScene(e, v) {
+  e.style.visibility = v < 0.003 ? 'hidden' : 'visible';
+  e.style.opacity = fx(clamp(v));
+  const blur = (1 - clamp(v)) * 12;
+  e.style.filter = blur > 0.05 ? `blur(${fx(blur)}px)` : 'none';
+  e.style.transform = `scale(${fx(0.96 + 0.04 * clamp(v))})`;
+}
+function fade(e, v, blurPx = 10) {           // content swap: short blur while it fades
+  v = clamp(v);
+  e.style.visibility = v < 0.003 ? 'hidden' : 'visible';
+  e.style.opacity = fx(v);
+  e.style.filter = v < 0.995 ? `blur(${fx((1 - v) * blurPx)}px)` : 'none';
+}
+/* highlight: wipes in left to right on a spring, leaves with its layer */
+function hlEl(parent, cls, [x, y, w, h], text) {
+  const d = document.createElement('div'); d.className = cls;
+  Object.assign(d.style, { left: x + 'px', top: y + 'px', width: w + 'px' }, h ? { height: h + 'px' } : {});
+  if (text) d.textContent = text;
+  parent.appendChild(d); return d;
+}
+function seekHl(h, p, slide) {
+  h.el.style.visibility = p < 0.003 ? 'hidden' : 'visible';
+  h.el.style.opacity = fx(Math.min(1, p * 3));
+  h.el.style.transform = h.cls === 'tag' ? `translateY(${fx((1 - p) * 6)}px)` : `scaleX(${fx(slide)})`;
+}
+const CUR_SVG = '<svg class="cursor" width="44" height="62" viewBox="-2 -2 26 36"><path d="M1 1 L1 25 L7 19.5 L11 28.5 L15 26.8 L11 18 L19 18 Z" fill="#17181A" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+
+/* ---------------- the agent's real frames (out/frames/v2_<label>/index.json) ---------------- */
+const P = 'https://common-barbara-aid-dust.trycloudflare.com';
+const AETNA_CPB = 'https://www.aetna.com/cpb/medical/data/200_299/0236.html';
+const AETNA_RULES = 'https://www.aetna.com/individuals-families/member-rights-resources/claim-denials.html';
+// fr(src, screen time, real timestamp (s past 14:00 UTC), url, recorded cursor or null, group, camera [zoom, cx, cy]?)
+const fr = (src, T, real, url, cur, g, cam) => ({ src: 'v2_' + src, T, real, url, cur, g, cam });
+const MAIN = [
+  // 0:28 "An H agent opens the inbox and reads the clinic's bill."
+  fr('intake/003', 4.0, 1635.633, P + '/mail/login', [597, 301], 'intake'),
+  fr('intake/004', 5.1, 1639.912, P + '/mail', [219, 358], 'intake', [1.7, 560, 300]),
+  fr('intake/005', 6.2, 1644.189, P + '/mail/m6', [624, 284], 'intake', [1320 / 900, 600, 330]),
+  // 0:32 "It files the claim on the insurer's site, and emails it off."
+  fr('claim_submit/005', 8.0, 1706.322, P + '/claims/new', [446, 130], 'claim'),
+  fr('claim_submit/006', 8.25, 1712.715, P + '/claims/new', [600, 260], 'claim'),
+  fr('claim_submit/007', 8.5, 1717.800, P + '/claims/new', [600, 333], 'claim'),
+  fr('claim_submit/008', 8.75, 1723.044, P + '/claims/new', [600, 405], 'claim'),
+  fr('claim_submit/009', 9.0, 1729.015, P + '/claims/new', [600, 477], 'claim'),
+  fr('claim_submit/010', 9.25, 1733.645, P + '/claims/new', [600, 577], 'claim'),
+  fr('claim_submit/011', 9.5, 1738.260, P + '/claims/new', [600, 682], 'claim'),
+  fr('claim_submit/012', 9.75, 1742.384, P + '/claims/new', [180, 724], 'claim'),
+  fr('claim_submit/013', 10.0, 1746.961, P + '/claims/new', [244, 772], 'claim', [1.8, 480, 300]),
+  fr('email/005', 10.5, 1797.862, P + '/mail/compose', [270, 130], 'email'),
+  fr('email/006', 10.75, 1802.136, P + '/mail/compose', [597, 260], 'email'),
+  fr('email/007', 11.0, 1806.024, P + '/mail/compose', [597, 333], 'email'),
+  fr('email/008', 11.25, 1811.466, P + '/mail/compose', [597, 487], 'email'),
+  fr('email/009', 11.5, 1815.784, P + '/mail/compose', [212, 636], 'email', [1.8, 450, 280]),
+  // 0:36 "... denied." (after the dashboard's Submitted / Processing / Denied chips)
+  fr('watch/004', 15.3, 1863.150, P + '/claims', [219, 358], 'watch', [1.8, 640, 300]),
+  fr('watch/005', 15.95, 1867.313, P + '/claims/CLM-20481', [943, 294], 'watch', [1.4, 560, 470]),
+  // 0:50.94 "Approved! The agent files the appeal."
+  fr('file/005', 26.94, 2101.556, P + '/claims/CLM-20481', [943, 294], 'file', [1320 / 900, 600, 700]),
+  fr('file/006', 27.35, 2106.022, P + '/claims/CLM-20481/appeal', [248, 960], 'file', [1320 / 900, 600, 420]),
+  fr('file/007', 27.8, 2110.315, P + '/claims/CLM-20481/appeal', [597, 261], 'file', [1.9, 420, 262]),
+  fr('file/008', 28.3, 2122.008, P + '/claims/CLM-20481/appeal', [597, 450], 'file', [1320 / 900, 600, 460]),
+  fr('file/009', 28.8, 2126.428, P + '/claims/CLM-20481/appeal', [177, 700], 'file', [1320 / 900, 600, 560]),
+  fr('file/010', 29.25, 2130.984, P + '/claims/CLM-20481/appeal', [254, 747], 'file', [1.9, 430, 260]),
+  // 0:53.92 "Overturned!"
+  fr('status/004', 30.1, 2240.617, P + '/claims', [220, 358], 'status', [1.8, 640, 300]),
+  fr('status/005', 30.7, 2244.717, P + '/appeals', [318, 132], 'status', [2.0, 720, 285]),
+];
+const MAIN_SEGS = [[4.0, 12.0], [15.3, 16.74], [26.94, 32.1]];
+const MAIN_CAM = [[6.9, 1.9, 600, 470, 7]];           // mid-hold zoom onto the bill's table: [t, zoom, cx, cy, w]
+const ix = src => MAIN.findIndex(f => f.src === 'v2_' + src);
+const MAIN_HL = [ // [frame, kind, rect in frame px, in, label]
+  [ix('intake/005'), 'hl', [160, 402, 880, 166], 7.1],
+  [ix('claim_submit/013'), 'hl', [160, 250, 250, 34], 10.15],
+  [ix('email/009'), 'hl', [160, 220, 310, 86], 11.65],
+  [ix('watch/004'), 'hl', [800, 270, 96, 36], 15.45],
+  [ix('watch/005'), 'hl', [160, 276, 150, 30], 16.1], [ix('watch/005'), 'hl', [176, 650, 370, 34], 16.3],
+  [ix('file/007'), 'hl', [160, 242, 210, 38], 27.95],
+  [ix('file/010'), 'hl', [160, 214, 330, 68], 29.4],
+  [ix('status/004'), 'hl', [752, 274, 136, 56], 30.25],
+  [ix('status/005'), 'hl', [693, 264, 284, 40], 30.9],
+];
+const CRIT = [
+  fr('criteria/001', 16.74, 2011.776, AETNA_CPB, null, 'criteria', [0.733, 600, 442]),
+  fr('criteria/002', 17.8, 2016.880, AETNA_CPB, null, 'criteria', [0.733, 600, 442]),  // 003 scrolled past the criteria: skipped
+];
+const RULES = [
+  fr('rules/001', 16.74, 2002.617, AETNA_RULES, null, 'rules', [0.733, 600, 442]),
+  fr('rules/002', 17.7, 2006.842, AETNA_RULES, null, 'rules', [0.733, 600, 442]),
+];
+const DUO_SEGS = [[16.74, 20.6]];
+
+const WIN_ON = MAIN_SEGS, DUO_ON = DUO_SEGS;
+const DASH_ON = [[null, 4.0], [12.0, 15.3], [20.6, 26.94], [32.1, null]];
+
+let seekImpl = () => {};
+window.seek = t => seekImpl(t);
+window.DURATION = DURATION;
+
+/* one browser window showing the agent's frames: camera, frame swaps, recorded cursor, URL bar, speed badge */
+function makeWin(parent, box, F, segs, extraCam, hls) {
+  const win = document.createElement('div'); win.className = 'win';
+  Object.assign(win.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' });
+  win.innerHTML = '<div class="chrome"><div class="light" style="left:20px"></div><div class="light" style="left:40px"></div>' +
+    '<div class="light" style="left:60px"></div><div class="url"></div><div class="badge"><i></i>H agent <span>· live run ·</span> <b></b></div></div>' +
+    `<div class="view"><div class="page"></div>${CUR_SVG}</div>`;
+  parent.appendChild(win);
+  const q = s => win.querySelector(s);
+  const url = q('.url'), spd = q('.badge b'), view = q('.view'), page = q('.page'), cur = q('.cursor');
+  const VW = box.w, VH = box.h - 52, CX = VW / 2, CY = VH / 2, ZD = VW / 900;
+  url.style.width = (VW - 92 - 290) + 'px';
+  Object.assign(view.style, { width: VW + 'px', height: VH + 'px' });
+  const imgs = F.map(f => { const i = document.createElement('img'); i.src = `out/frames/${f.src}.png`; i.width = 1200; page.appendChild(i); return i; });
+  const segOf = T => segs.findIndex(([a, b]) => T >= a - 0.02 && T < b);
+  const first = F.map((f, k) => k === 0 || segOf(F[k - 1].T) !== segOf(f.T));
+  // a segment's first frame is there when the window enters; later frames swap in on a spring with a short blur,
+  // and each frame switches off once the next one has covered it
+  const frV = F.map((f, k) => track(0, [[f.T - (first[k] ? 0.01 : 0), 1, first[k] ? 400 : 28, 1],
+                                        ...(F[k + 1] ? [[F[k + 1].T + 0.6, 0, 400, 1]] : [])]));
+  const swapBlur = t => F.reduce((b, f, k) => {
+    if (first[k] || t < f.T || t > f.T + 0.5) return b;
+    const p = clamp(frV[k](t)); return Math.max(b, 24 * Math.min(1, (f.T - F[k - 1].T) / 0.8) * p * (1 - p));  // fast swaps blur less
+  }, 0);
+  // camera: per frame (explicit, or follow the recorded cursor down the page), plus extra mid-hold moves
+  const half = VH / 2 / ZD;
+  const camOf = f => f.cam || [ZD, 600, clamp(f.cur ? f.cur[1] : 0, half, 1200 - half)];
+  const keys = [...F.map((f, k) => [f.T - 0.02, ...camOf(f), first[k] ? 400 : 10]), ...extraCam].sort((a, b) => a[0] - b[0]);
+  const c0 = camOf(F[0]), kz = w => (w >= 60 ? 1 : 0.9);
+  const wZ = track(L(c0[0]), keys.map(([t, z, , , w]) => [t, L(z), w, kz(w)]));
+  const wX = track(c0[1], keys.map(([t, , x, , w]) => [t, x, w, kz(w)]));
+  const wY = track(c0[2], keys.map(([t, , , y, w]) => [t, y, w, kz(w)]));
+  // the real cursor: shown at its recorded position; when the next frame's recorded position differs, it moves there
+  // and clicks just before that frame appears. Same position = the agent typed, so no click. A new segment or a new
+  // task (group) starts with the cursor where that frame recorded it.
+  const ck = [[0, 600, 400]], clicks = [], cv = [];
+  F.forEach((f, k) => {
+    const T = f.T, c = f.cur, pf = !first[k] && F[k - 1].g === f.g ? F[k - 1] : null;
+    if (!c) { cv.push([T, 0, 50, 1]); return; }
+    if (pf && pf.cur) {
+      if (pf.cur[0] === c[0] && pf.cur[1] === c[1]) return;
+      const gap = T - pf.T, mv = Math.min(0.6, gap * 0.7), cl = Math.min(0.17, gap * 0.3);
+      ck.push([T - mv, ...pf.cur], [T - cl, ...c]); clicks.push([T - cl, T - cl + 0.12]); return;
+    }
+    const last = ck.at(-1);
+    ck.push([T - 0.03, last[1], last[2]], [T - 0.02, ...c]);
+    cv.push([T - 0.12, 0, 50, 1], [T - 0.02, 1, 26, 1]);
+  });
+  const wCur = path(ck), wP = press(clicks), wCurV = track(0, cv);
+  const H = hls.map(([k, cls, r, a, label]) => ({ k, cls, el: hlEl(page, cls, r, label), p: track(0, [[a, 1, 14, 1]]) }));
+  // speed badge: real time span / screen time span of the frames shown for that task
+  const speed = {};
+  for (const g of new Set(F.map(f => f.g))) {
+    const fs = F.filter(f => f.g === g);
+    speed[g] = (fs.at(-1).real - fs[0].real) / (fs.at(-1).T - fs[0].T);
+  }
+  return { speed, seek: t => {
+    const z = Math.exp(wZ(t)), wx = wX(t), wy = wY(t);
+    page.style.transform = `translate(${CX}px, ${CY}px) scale(${fx(z)}) translate(${fx(-wx)}px, ${fx(-wy)}px)`;
+    const sb = swapBlur(t);
+    page.style.filter = sb > 0.05 ? `blur(${fx(sb)}px)` : 'none';
+    let c = 0;
+    imgs.forEach((im, k) => { const v = clamp(frV[k](t)); im.style.opacity = fx(v); im.style.visibility = v < 0.003 ? 'hidden' : 'visible'; if (v > 0.5) c = k; });
+    for (const h of H) { const p = clamp(h.p(t)) * (c === h.k ? 1 : 0); seekHl(h, p, p); }
+    const f = F[c];
+    const u = f.url.replace(/^https:\/\/([^/]+)(.*)$/, (m, host, rest) => `https://<b>${host}</b>${rest}`);
+    if (url.innerHTML !== u) url.innerHTML = u;
+    spd.textContent = Math.round(speed[f.g]) + 'x';
+    const wc = wCur(t), wv = clamp(wCurV(t));
+    cur.style.visibility = wv < 0.003 ? 'hidden' : 'visible'; cur.style.opacity = fx(wv);
+    cur.style.transform = `translate(${fx(CX + z * (wc.x - wx) - 3.4)}px, ${fx(CY + z * (wc.y - wy) - 3.4)}px) scale(${fx(1 - 0.12 * wP(t))})`;
+  } };
+}
+
+function build() {
+  /* ---------- dashboard ---------- */
+  const dashV = vis(DASH_ON, 1), winV = vis(WIN_ON), duoV = vis(DUO_ON);
+  // later images stack on top; each switches off while the dashboard is hidden
+  const imgV = {
+    d_pol: track(0, [[0.3, 1, 9, 1], [8.0, 0, 400, 1]]),       // fades in under the button as the camera pulls out
+    d_acc: track(0, [[1.3, 1, 26, 1], [8.0, 0, 400, 1]]),      // "Create a claim" opens the accident form
+    d_wat: track(0, [[8.0, 1, 400, 1], [18.0, 0, 400, 1]]),
+    d_den: track(0, [[14.3, 1, 26, 1], [18.0, 0, 400, 1]]),    // Submitted, Processing ... Denied
+    d_rev: track(0, [[18.0, 1, 400, 1], [29.0, 0, 400, 1]]),
+    d_ovr: track(0, [[29.0, 1, 400, 1]]),
+  };
+  const dSwapBlur = t => Math.max(...[[imgV.d_acc, 1.3], [imgV.d_den, 14.3]].map(([f, a]) => {
+    if (t < a || t > a + 0.5) return 0; const p = clamp(f(t)); return 20 * p * (1 - p);
+  }));
+  // camera on the dashboard page: screen = 960 + Z*(p - cx)
+  const DW = 6, DZ = 0.9;
+  const BX = 160.5, BY = 581.5;                // centre of the real "Create a claim" button on ?mock=policies
+  const dZ = track(L(11.5), [[0.1, L(2.4), 5.5, 0.9], [0.95, L(1.12), 7], [2.6, L(1.5), 6],
+                             [8.0, L(2.2), 400, 1], [14.3, L(2.2), 8], [18.0, L(1.5), 400, 1], [23.0, L(1.6), 6],
+                             [29.0, L(2.0), 400, 1], [33.6, L(1.18), 5]], DW, DZ);
+  const dX = track(BX, [[0.1, 520, 5.5, 0.9], [0.95, 960, 7], [2.6, 700, 6], [8.0, 600, 400, 1], [14.3, 708, 8],
+                        [18.0, 757, 400, 1], [23.0, 1320, 6], [29.0, 860, 400, 1], [33.6, 960, 5]], DW, DZ);
+  const dY = track(BY, [[0.1, 560, 5.5, 0.9], [0.95, 752, 7], [2.6, 874, 6], [8.0, 1440, 400, 1], [14.3, 1470, 8],
+                        [18.0, 900, 400, 1], [23.0, 1150, 6], [29.0, 270, 400, 1], [33.6, 458, 5]], DW, DZ);
+
+  // the pill: starts exactly as problem_v2.html's last frame (480x128 pill at zoom 3.695, #2C2D30, 40px/600 Geist,
+  // centred) and morphs into the dashboard's real "Create a claim" button (139x41, r8, #1A1A19, 15px/500) as we pull out
+  const Z0 = 11.5, K = 3.695 / Z0, MW = 9;
+  const bW = track(480 * K, [[0.15, 139, MW, 1]]), bH = track(128 * K, [[0.15, 41, MW, 1]]);
+  const bR = track(64 * K, [[0.15, 8, MW, 1]]), bF = track(40 * K, [[0.15, 15, MW, 1]]);
+  const bWt = track(600, [[0.15, 500, MW, 1]]), bSh = track(1, [[0.15, 0, MW, 1]]);
+  const bC = ctrack('#2C2D30', [[0.15, '#1A1A19']], MW);
+  const l0 = track(1, [[0.25, 0, 16, 1]]), l1 = track(0, [[0.25, 1, 16, 1]]);
+  const bV = track(1, [[1.1, 0, 30, 1]]);                                                // clicked: the real button shows through
+  const dP = press([[1.0, 1.125], [2.8, 2.925], [26.25, 26.375]]);
+  const dCur = path([[0, BX + (1440.4 - 960) / Z0, BY + (613.9 - 540) / Z0], [0.5, BX + 30, BY + 8], [0.92, BX + 12, BY + 6],
+                     [1.3, BX + 12, BY + 6], [2.7, 233, 1094], [3.6, 233, 1094],                 // "Start the claim with the agent"
+                     [24.8, 1700, 1500], [26.15, 1222, 1335], [27, 1222, 1335]]);               // "Approve and file"
+  const dCurV = track(1, [[3.9, 0, 50, 1], [24.8, 1, 26, 1], [26.94, 0, 50, 1]]);
+  const dhl = $('dhl');
+  const DH = [ // [kind, rect in page px, in, out]
+    ['hl', [95, 775, 1730, 110], 2.0, 4.0],                                                // what happened
+    ['hl', [439, 1522, 156, 55], 12.9, 14.3], ['hl', [623, 1522, 126, 55], 13.6, 14.3],    // Submitted, Processing
+    ['hl', [814, 1554, 163, 55], 14.7, 15.3],                                              // Denied
+    ['hl', [439, 692, 636, 328], 21.0, 23.0], ['hl', [439, 1034, 636, 173], 21.5, 23.0],   // policy criteria vs records
+    ['hl', [1214, 1150, 564, 81], 23.5, 27], ['hl', [1722, 1202, 28, 28], 23.9, 27],       // cited letter line + chip
+    ['ul', [500, 172, 756], 33.0, 99],                                                     // Overturned
+  ].map(([k, r, a, b]) => ({ cls: k, el: hlEl(dhl, k, r), a, b, p: track(0, [[a, 1, 14, 1], [b, 0, 50, 1]]) }));
+
+  /* ---------- agent windows ---------- */
+  const main = makeWin($('S_win'), { x: 300, y: 52, w: 1320, h: 888 }, MAIN, MAIN_SEGS, MAIN_CAM, MAIN_HL);
+  const crit = makeWin($('S_duo'), { x: 60, y: 110, w: 880, h: 720 }, CRIT, DUO_SEGS, [[19.0, 1.3, 420, 640, 7]],
+    [[1, 'hl', [94, 566, 594, 72], 19.4], [1, 'hl', [94, 709, 534, 28], 19.7], [1, 'tag', [700, 590], 20.0, 'Met'], [1, 'tag', [640, 713], 20.0, 'Met']]);
+  const rules = makeWin($('S_duo'), { x: 980, y: 110, w: 880, h: 720 }, RULES, DUO_SEGS, [[18.9, 1.35, 440, 420, 7]],
+    [[1, 'hl', [300, 354, 270, 32], 19.3], [1, 'tag', [580, 358], 19.6, 'Rule']]);
+  window.SPEEDS = { ...main.speed, ...crit.speed, ...rules.speed };
+  const simV = track(0, [[30.1, 1, 14, 1]]);
+
+  seekImpl = t => {
+    /* dashboard */
+    applyScene($('S_dash'), dashV(t));
+    const Z = Math.exp(dZ(t)), cx = dX(t), cy = dY(t);
+    const dpage = $('dpage');
+    dpage.style.transform = `translate(960px, 540px) scale(${fx(Z)}) translate(${fx(-cx)}px, ${fx(-cy)}px)`;
+    const sb = dSwapBlur(t);
+    dpage.style.filter = sb > 0.05 ? `blur(${fx(sb)}px)` : 'none';
+    for (const id in imgV) { const v = clamp(imgV[id](t)); $(id).style.opacity = fx(v); $(id).style.visibility = v < 0.003 ? 'hidden' : 'visible'; }
+    const b = $('fbtn'), w = bW(t), h = bH(t);
+    Object.assign(b.style, {
+      left: fx(BX - w / 2) + 'px', top: fx(BY - h / 2) + 'px', width: fx(w) + 'px', height: fx(h) + 'px',
+      borderRadius: fx(Math.min(bR(t), h / 2)) + 'px', background: bC(t), fontSize: fx(bF(t)) + 'px',
+      fontWeight: Math.round(bWt(t)), letterSpacing: fx(-0.01 * bSh(t)) + 'em',
+      boxShadow: `0 ${fx(0.32 * bSh(t))}px ${fx(0.64 * bSh(t))}px rgba(0,0,0,${fx(0.05 * bSh(t))}), 0 ${fx(9 * bSh(t))}px ${fx(18 * bSh(t))}px ${fx(-9 * bSh(t))}px rgba(0,0,0,${fx(0.22 * bSh(t))})`,
+      opacity: fx(clamp(bV(t))), visibility: bV(t) < 0.003 ? 'hidden' : 'visible',
+      transform: `scale(${fx(1 - 0.03 * dP(t))})`,
+    });
+    $('fb0').style.opacity = fx(clamp(l0(t))); $('fb1').style.opacity = fx(clamp(l1(t)));
+    for (const d of DH) { const p = clamp(d.p(t)); seekHl(d, p, t < d.b ? p : 1); }
+    const dc = dCur(t), dv = clamp(dCurV(t));
+    const dcur = $('dcur');
+    dcur.style.visibility = dv < 0.003 ? 'hidden' : 'visible'; dcur.style.opacity = fx(dv);
+    dcur.style.transform = `translate(${fx(960 + Z * (dc.x - cx) - 3.4)}px, ${fx(540 + Z * (dc.y - cy) - 3.4)}px) scale(${fx(1 - 0.12 * dP(t))})`;
+
+    /* agent windows */
+    applyScene($('S_win'), winV(t)); main.seek(t);
+    applyScene($('S_duo'), duoV(t)); crit.seek(t); rules.seek(t);
+    fade($('sim'), simV(t), 6);
+  };
+}
+
+window.READY = document.fonts.ready
+  .then(() => Promise.all(['500 15px Geist', '600 40px Geist', '400 15px "Geist Mono"'].map(f => document.fonts.load(f))))
+  .then(() => { build(); return Promise.all([...document.images].map(i => i.decode())); })
+  .then(() => { window.seek(0); return true; });
+</script>
+</body>
+</html>

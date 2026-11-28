@@ -1,0 +1,23 @@
+{
+  "note": "Times in video/out/overturn_demo_v2_cap.mp4 (60 s). Problem half from problem_v2.html keys (health card click ~2.9 s, claim filed 7.5 s, DENIED stamp lands 10.0 s, stats 12-16 s, 81% bar 16.5 s, Fight button 20-24 s); demo half from the storyboard in the build brief.",
+  "sfx": [
+    [0.0, "whoosh", -16], [2.9, "click"], [4.0, "whoosh", -14],
+    [6.4, "typing", -16], [7.4, "click"], [7.5, "chime", -12],
+    [8.0, "whoosh", -14], [8.6, "click", -14], [9.3, "riser", -16], [10.0, "stamp"],
+    [12.0, "whoosh"], [14.0, "whoosh", -14], [16.0, "whoosh"], [16.4, "riser", -18],
+    [20.0, "whoosh"], [22.2, "riser"],
+    [24.0, "whoosh"], [26.2, "click"], [28.0, "ping"], [28.4, "whoosh", -16],
+    [32.0, "whoosh", -14], [32.5, "typing"], [34.6, "send"],
+    [36.0, "whoosh", -14], [39.6, "stamp", -6],
+    [40.74, "whoosh"], [47.0, "whoosh", -16], [49.6, "click"],
+    [50.94, "whoosh"], [51.4, "typing"], [53.92, "whoosh", -14], [54.4, "chime"]
+  ],
+  "callouts": [
+    [28.0, 32.0, "H agent reads the clinic's bill"],
+    [32.0, 36.0, "Claim filed + confirmation emailed"],
+    [36.0, 40.7, "Watching the claim until the insurer decides"],
+    [40.74, 47.0, "Aetna's real policy + appeal rules"],
+    [50.94, 53.9, "One-time filing code, issued only after approval"],
+    [54.0, 59.8, "Overturned: 2 clicks"]
+  ]
+}
