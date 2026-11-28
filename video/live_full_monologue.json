@@ -1,0 +1,66 @@
+{
+  "voice_id": "oHX7UY6HmBToKNaD3IM1",
+  "model": "eleven_v3",
+  "segments": [
+    {
+      "id": "intro",
+      "visual": "policies",
+      "text": "[warm] Okay, here it is live. These are all my insurance policies."
+    },
+    {
+      "id": "form",
+      "visual": "accident form",
+      "text": "[casual] I had a cycling accident, so I describe it once, and hit start."
+    },
+    {
+      "id": "intake",
+      "visual": "agent reads bill email",
+      "text": "[curious] The H agent opens my inbox and reads the clinic's bill."
+    },
+    {
+      "id": "review",
+      "visual": "claim review + approve",
+      "text": "It drafts the claim for me. I check it, and approve."
+    },
+    {
+      "id": "submit",
+      "visual": "claim submit + email",
+      "text": "[energetic] It files the claim on the insurer's site, and emails a confirmation."
+    },
+    {
+      "id": "watch",
+      "visual": "watch until denied",
+      "text": "[tense] Then it watches the claim... [frustrated] denied."
+    },
+    {
+      "id": "read",
+      "visual": "appeal reads denial",
+      "text": "[determined] So it goes straight back in, and reads the denial."
+    },
+    {
+      "id": "aetna",
+      "visual": "aetna policy + rules agents",
+      "text": "Agents pull up Aetna's real coverage policy and appeal rules, and check every rule against my records."
+    },
+    {
+      "id": "letter",
+      "visual": "evidence + letter + approve",
+      "text": "Every line of the appeal is cited. Nothing goes out until I've read it. [confident] Approved."
+    },
+    {
+      "id": "file",
+      "visual": "agent files appeal",
+      "text": "It files the appeal with a one-time code that only exists because I said yes."
+    },
+    {
+      "id": "check",
+      "visual": "reviewer + status check",
+      "text": "The decision is simulated, but the follow-up is real."
+    },
+    {
+      "id": "result",
+      "visual": "overturned",
+      "text": "[triumphant] Overturned! Two clicks from me. The agent did the rest."
+    }
+  ]
+}

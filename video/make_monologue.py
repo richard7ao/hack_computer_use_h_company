@@ -13,8 +13,8 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).parent
-SPEC = json.loads((HERE / "live_monologue.json").read_text())
-OUT = HERE / "vo_live"
+SPEC = json.loads((HERE / os.environ.get("MONO_SPEC", "live_monologue.json")).read_text())
+OUT = HERE / os.environ.get("MONO_OUT", "vo_live")
 API = "https://api.elevenlabs.io/v1/text-to-speech/{voice}/with-timestamps?output_format=mp3_44100_128"
 SETTINGS = {"stability": 0.45, "similarity_boost": 0.8, "style": 0.3, "use_speaker_boost": True, "speed": 1.0}
 MAX_S = 60.0
@@ -27,7 +27,10 @@ def main() -> None:
     for t in texts:  # character offset where each segment begins in the joined text
         starts.append(pos)
         pos += len(t) + 1
-    body = json.dumps({"text": full, "model_id": "eleven_multilingual_v2", "voice_settings": SETTINGS}).encode()
+    model = SPEC.get("model", "eleven_multilingual_v2")
+    settings = {"stability": 0.0, "similarity_boost": 0.8, "style": 0.6, "use_speaker_boost": True} \
+        if model == "eleven_v3" else SETTINGS  # v3: Creative stability, reads inline emotion tags
+    body = json.dumps({"text": full, "model_id": model, "voice_settings": settings}).encode()
     req = urllib.request.Request(API.format(voice=SPEC["voice_id"]), body, {
         "xi-api-key": os.environ["ELEVENLABS_API_KEY"], "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=120) as resp:

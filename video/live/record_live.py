@@ -20,10 +20,11 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 MOCK = "--mock" in sys.argv
+FULL = "--full" in sys.argv  # hands-off flow: policies, accident form, claim, watch, denial, appeal
 DASH = "http://127.0.0.1:8702"
-OUT = Path(__file__).resolve().parents[1] / "out" / "live" / ("mock" if MOCK else "")
+OUT = Path(__file__).resolve().parents[1] / "out" / ("live_full" if FULL else "live") / ("mock" if MOCK else "")
 W, H = 1920, 1080
-RUN_TIMEOUT = 60 if MOCK else 15 * 60  # whole run hard stop; a real run takes ~5.5 min
+RUN_TIMEOUT = 60 if MOCK else 25 * 60  # per wait; a real appeal run takes ~5.5 min, the full flow ~10-12
 
 CURSOR_JS = """
 (() => {
@@ -72,6 +73,8 @@ def summary(state: dict) -> dict:
     return {"steps": {k: v["status"] for k, v in state["steps"].items()},
             "errors": {k: v["error"] for k, v in state["steps"].items() if v["error"]},
             "confirmation": state["confirmation"], "appeal_status": state["appeal_status"],
+            "claim_number": (state.get("claim") or {}).get("claim_number"), "claim_status": state.get("claim_status"),
+            "watch": state.get("watch"), "outcome": state.get("outcome"),
             "agent_seconds": round(state.get("agent_seconds") or 0)}
 
 
@@ -188,9 +191,47 @@ def wait_until(drv: Driver, tl: Timeline, pred, what: str, life: bool = True, ti
     tl.log("wait_end", what=what)
 
 
+def full_start(drv: Driver, tl: Timeline, page, st, step, failed) -> None:
+    """Policies, accident form, intake, claim approval, then watch until the denial hands over to the appeal."""
+    tl.log("phase", name="policies")
+    drv.region("#policies")
+    time.sleep(1.0)
+    drv.click("#policies [data-act=newClaim]", "Create a claim")
+    tl.log("phase", name="accident_form")
+    drv.region("#accident")
+    a = drv.box("#aIncident")
+    drv.move(a["x"] + a["width"] * 0.6, a["y"] + a["height"] * 0.5, 1.0)
+    time.sleep(2.0)
+    drv.click("#aGo", "Start the claim with the agent")
+    tl.log("phase", name="intake")
+    time.sleep(1.5)
+    drv.scroll_to(0, 0.8)
+
+    def ok() -> None:
+        if failed():
+            raise RuntimeError(f"step failed: {st().get('errors')}")
+    if not MOCK:
+        wait_until(drv, tl, lambda: (ok(), step("claim_review") == "running")[1], "claim_review running")
+        time.sleep(1.5)
+    tl.log("phase", name="claim_review")
+    # two markups carry the button (hero card, claim panel); click the first visible one
+    # (re-tagged before each use: a re-render can replace the node)
+    tag = """() => { const b = [...document.querySelectorAll('[data-act=claimGo]')].find(e => e.offsetParent);
+        if (b) b.id = '__claimgo'; return !!b; }"""
+    page.wait_for_function(tag, timeout=60_000)
+    drv.scroll_into_view("#__claimgo", 0.45)
+    drv.region("#billPanel")
+    time.sleep(1.5)
+    page.evaluate(tag)
+    drv.click("#__claimgo", "Approve and file claim")
+    tl.log("phase", name="claim_submit")
+    time.sleep(1.0)
+    drv.scroll_to(0, 0.8)
+
+
 def reset_portal() -> None:
     url = os.environ["PORTAL_URL"].rstrip("/") + "/reviewer/reset"
-    data = urllib.parse.urlencode({"key": os.environ["REVIEWER_KEY"]}).encode()
+    data = urllib.parse.urlencode({"key": os.environ["REVIEWER_KEY"], **({"mode": "full"} if FULL else {})}).encode()
     with urllib.request.urlopen(url, data, timeout=20) as r:
         print("portal reset:", r.read().decode())
 
@@ -218,7 +259,7 @@ def main() -> None:
         failed = lambda: any(v == "failed" for v in st()["steps"].values())
         result = "ok"
         try:
-            page.goto(DASH + ("/?mock=investigating" if MOCK else "/"))
+            page.goto(DASH + (("/?mock=policies" if FULL else "/?mock=investigating") if MOCK else "/"))
             page.wait_for_load_state("networkidle")
             tl.log("page_load", url=page.url)
             if not MOCK:
@@ -227,10 +268,16 @@ def main() -> None:
             drv.region("#fight")
             time.sleep(2.0)
 
-            # b) Fight
-            drv.click("#fight", "Fight this denial")
+            if FULL:
+                full_start(drv, tl, page, st, step, failed)
+                if MOCK:
+                    tl.log("end")
+                    return
+            else:
+                # b) Fight
+                drv.click("#fight", "Fight this denial")
             tl.log("phase", name="agent_investigate")
-            if MOCK:  # the mock's Fight button is disabled while "investigating"; arrow keys step mock states
+            if MOCK and not FULL:  # the mock's Fight button is disabled while "investigating"; arrow keys step mock states
                 time.sleep(6)
                 page.keyboard.press("ArrowRight")
             time.sleep(1.5)
