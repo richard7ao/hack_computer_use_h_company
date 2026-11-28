@@ -1,0 +1,78 @@
+{
+  "voice_id": "oHX7UY6HmBToKNaD3IM1",
+  "bpm": 120,
+  "note": "Animated video v2: continuous narration, each line sized to fill its slot at a natural pace.",
+  "lines": [
+    {
+      "bar": 1,
+      "slot_s": 4,
+      "text": "[warm] Meet Jordan: four policies, [sighs] one bad bike crash."
+    },
+    {
+      "bar": 3,
+      "slot_s": 4,
+      "text": "[concerned] Back pain, physio, an MRI. Claim filed."
+    },
+    {
+      "bar": 5,
+      "slot_s": 4,
+      "text": "[tense] Submitted. Processing. [frustrated] Denied."
+    },
+    {
+      "bar": 7,
+      "slot_s": 4,
+      "text": "[serious] One in five claims get denied. Almost nobody appeals."
+    },
+    {
+      "bar": 9,
+      "slot_s": 4,
+      "text": "[surprised] But in Medicare, four in five appeals win!"
+    },
+    {
+      "bar": 11,
+      "slot_s": 4,
+      "text": "[confident] So we built Overturn. An agent that fights back."
+    },
+    {
+      "bar": 13,
+      "slot_s": 4,
+      "text": "[upbeat] Jordan just describes the accident, and hits start."
+    },
+    {
+      "bar": 15,
+      "slot_s": 4,
+      "text": "[curious] An H agent opens the inbox and reads the clinic's bill."
+    },
+    {
+      "bar": 17,
+      "slot_s": 4,
+      "text": "[energetic] It files the claim on the insurer's site, and emails it off."
+    },
+    {
+      "bar": 19,
+      "slot_s": 4,
+      "text": "[tense] It watches: submitted, processing, [dramatic] denied."
+    },
+    {
+      "bar": 21,
+      "slot_s": 6,
+      "text": "[determined] Two agents read Aetna's real policy and appeal rules, matching every rule."
+    },
+    {
+      "bar": 24,
+      "slot_s": 4,
+      "text": "[reassuring] Every line cited. Nothing sent until Jordan approves."
+    },
+    {
+      "bar": 26,
+      "slot_s": 4,
+      "text": "[energetic] Approved! The agent files the appeal."
+    },
+    {
+      "bar": 27,
+      "slot_s": 8,
+      "text": "[triumphant] Overturned! Filed, denied, and won, in two clicks."
+    }
+  ],
+  "model": "eleven_v3"
+}

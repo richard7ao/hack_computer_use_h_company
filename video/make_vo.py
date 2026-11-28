@@ -16,14 +16,19 @@ SPEC = HERE / os.environ.get("VO_SPEC", "vo.json")  # live_vo.json for the live-
 OUT = HERE / os.environ.get("VO_OUT", "vo")
 API = "https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_128"
 TOTAL_S = 60
-SETTINGS = {"stability": 0.4, "similarity_boost": 0.8, "style": 0.35, "use_speaker_boost": True, "speed": 1.15}
+SETTINGS = {"stability": 0.4, "similarity_boost": 0.8, "style": 0.35, "use_speaker_boost": True,
+            "speed": float(os.environ.get("VO_SPEED", "1.15"))}
 
 
 def synth(text: str, voice: str, path: Path) -> None:
-    key = f"{voice}\n{text}"
+    model = os.environ.get("VO_MODEL", "eleven_multilingual_v2")
+    key = f"{voice}\n{model}\n{text}"
     if path.exists() and path.with_suffix(".txt").exists() and path.with_suffix(".txt").read_text() == key:
         return  # cached: same voice and text already paid for
-    body = json.dumps({"text": text, "model_id": "eleven_multilingual_v2", "voice_settings": SETTINGS}).encode()
+    # v3 reads inline emotion tags like [excited]; its stability only takes 0.0 (Creative), 0.5 or 1.0
+    settings = {"stability": 0.0, "similarity_boost": 0.8, "style": 0.6, "use_speaker_boost": True} \
+        if model == "eleven_v3" else SETTINGS
+    body = json.dumps({"text": text, "model_id": model, "voice_settings": settings}).encode()
     req = urllib.request.Request(API.format(voice=voice), body, {
         "xi-api-key": os.environ["ELEVENLABS_API_KEY"], "Content-Type": "application/json", "Accept": "audio/mpeg"})
     with urllib.request.urlopen(req, timeout=60) as resp:
@@ -49,9 +54,15 @@ def main() -> None:
         d = duration(path)
         status = "OK" if d <= line["slot_s"] else "TOO LONG"
         print(f"bar {line['bar']:>2}  {d:4.2f}s / {line['slot_s']}s  {status}  {line['text']}")
-        clips.append((path, (line["bar"] - 1) * 4 * beat))
-    inputs = sum((["-i", str(p)] for p, _ in clips), [])
-    delays = "".join(f"[{i}]adelay={int(t * 1000)}|{int(t * 1000)}[a{i}];" for i, (_, t) in enumerate(clips))
+        # a line starts on its bar, or just after the previous line if that one ran long: never overlap
+        start = (line["bar"] - 1) * 4 * beat
+        if clips:
+            start = max(start, clips[-1][1] + clips[-1][2] + 0.1)
+        clips.append((path, start, d))
+    (OUT / "starts.json").write_text(json.dumps([round(t, 3) for _, t, _ in clips]))
+    assert clips[-1][1] + clips[-1][2] <= TOTAL_S, "voice-over runs past the end; shorten a line"
+    inputs = sum((["-i", str(p)] for p, _, _ in clips), [])
+    delays = "".join(f"[{i}]adelay={int(t * 1000)}|{int(t * 1000)}[a{i}];" for i, (_, t, _) in enumerate(clips))
     mix = "".join(f"[a{i}]" for i in range(len(clips))) + f"amix=inputs={len(clips)}:normalize=0,apad=whole_dur={TOTAL_S}"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", delays + mix,
                     "-t", str(TOTAL_S), str(OUT / "vo_track.wav")], check=True)
