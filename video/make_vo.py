@@ -19,14 +19,15 @@ SETTINGS = {"stability": 0.4, "similarity_boost": 0.8, "style": 0.35, "use_speak
 
 
 def synth(text: str, voice: str, path: Path) -> None:
-    if path.exists() and path.with_suffix(".txt").read_text() == text:
-        return  # cached: same text already paid for
+    key = f"{voice}\n{text}"
+    if path.exists() and path.with_suffix(".txt").exists() and path.with_suffix(".txt").read_text() == key:
+        return  # cached: same voice and text already paid for
     body = json.dumps({"text": text, "model_id": "eleven_multilingual_v2", "voice_settings": SETTINGS}).encode()
     req = urllib.request.Request(API.format(voice=voice), body, {
         "xi-api-key": os.environ["ELEVENLABS_API_KEY"], "Content-Type": "application/json", "Accept": "audio/mpeg"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         path.write_bytes(resp.read())
-    path.with_suffix(".txt").write_text(text)
+    path.with_suffix(".txt").write_text(key)
 
 
 def duration(path: Path) -> float:
@@ -43,7 +44,7 @@ def main() -> None:
     clips = []
     for i, line in enumerate(lines):
         path = OUT / f"{i:02d}-bar{line['bar']}.mp3"
-        synth(line["text"], spec["voice_id"], path)
+        synth(line["text"], os.environ.get("VO_VOICE_ID", spec["voice_id"]), path)
         d = duration(path)
         status = "OK" if d <= line["slot_s"] else "TOO LONG"
         print(f"bar {line['bar']:>2}  {d:4.2f}s / {line['slot_s']}s  {status}  {line['text']}")

@@ -65,8 +65,9 @@ def test_double_approve_files_exactly_once(api: dict[str, Any]) -> None:
     second = c.post("/api/approve", json={"letter": s["letter"]})
     assert first.status_code == 200 and second.status_code == 409
     api["release"].set()
-    wait_for(c, lambda s: s["steps"]["status"]["status"] == "done")
+    s = wait_for(c, lambda s: s["steps"]["status"]["status"] == "done")
     assert api["filed"] == 1
+    assert s["agent_seconds"] > 0  # the on-screen "denial to filed appeal" time is measured, not typed
 
 
 def test_cannot_start_a_run_while_filing(api: dict[str, Any]) -> None:

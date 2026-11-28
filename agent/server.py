@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import threading
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -40,6 +41,7 @@ def reset_state() -> None:
             steps={k: {"name": v, "status": "waiting", "session": None, "view": None, "error": None}
                    for k, v in STEP_NAMES.items()},
             facts=None, criteria=None, evidence=[], letter=None, confirmation=None, appeal_status=None,
+            agent_seconds=0.0,  # measured H agent time up to the filed appeal; excludes time waiting on you
         )
 
 
@@ -58,12 +60,16 @@ def set_step(key: str, **fields: Any) -> None:
 
 def run_h(key: str, fn: Any, *args: Any) -> Any:
     set_step(key, status="running", error=None)
+    started = time.monotonic()
     try:
         result = fn(*args, on_start=lambda sid, view: set_step(key, session=sid, view=view))
     except Exception as exc:  # surfaced in the dashboard, never swallowed
         set_step(key, status="failed", error=str(exc))
         raise
     set_step(key, status="done")
+    if key in ("read", "criteria", "file"):
+        with lock:
+            state["agent_seconds"] += time.monotonic() - started
     return result
 
 
