@@ -6,6 +6,7 @@ Waits up to 30 min for out/problem_sub8.mp4; if it never appears, assembles the 
 Music: trimmed 0.464 s so a beat lands on t=0, -14 dB, ducked further under the voice (sidechain), faded out at the end.
 Loudness: two-pass loudnorm to -14 LUFS integrated, -1 dBTP.
 """
+import os
 import json
 import subprocess
 import time
@@ -13,10 +14,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / 'out'
-PROBLEM, DEMO = OUT / 'problem_sub8.mp4', OUT / 'demo.mp4'
-VO, MUSIC = HERE / 'vo' / 'vo_track.wav', HERE / 'vo' / 'music.mp3'
-FINAL, STILLS = OUT / 'overturn_demo.mp4', OUT / 'final_stills'
-BEAT0, MUSIC_DB, LUFS, WAIT_S = 0.464, -14, -14, 30 * 60
+PROBLEM = OUT / os.environ.get('PROBLEM', 'problem_sub8.mp4')
+DEMO = OUT / os.environ.get('DEMO', 'demo.mp4')
+VO = HERE / os.environ.get('VO', 'vo/vo_track.wav')
+MUSIC = HERE / os.environ.get('MUSIC', 'vo/music.mp3')
+FINAL = OUT / os.environ.get('FINAL', 'overturn_demo.mp4')
+STILLS = OUT / os.environ.get('STILLS', 'final_stills')
+BEAT0 = float(os.environ.get('BEAT0', 0.464))
+MUSIC_DB, LUFS, WAIT_S = -14, -14, 30 * 60
 STILL_T = [2, 14, 25, 38, 47, 58]
 
 
