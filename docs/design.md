@@ -14,7 +14,7 @@ mostly works, but almost nobody uses it:
 - When people do appeal, many win: 44% of appealed ACA Marketplace denials were overturned in 2023, and 80.7%
   of appealed Medicare Advantage prior-authorisation denials in 2024 (KFF).
 
-Pitch line: **"Almost nobody appeals. Most who do, win. Overturn does the appeal for you."**
+Pitch line: **"Almost nobody appeals. Almost half who do, win. Overturn does the appeal for you."**
 
 Why people don't appeal: the work is scattered across a portal with no API (denial letter, explanation of
 benefits, appeal form), the insurer's own published coverage criteria, and their medical records, then a

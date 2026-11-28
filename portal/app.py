@@ -16,9 +16,10 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 DB_PATH = Path(os.environ.get("PORTAL_DB", Path(__file__).with_name("portal.db")))
 UPLOAD_DIR = DB_PATH.with_name("uploads")
 MEMBER_ID = "W448210533"
-PASSWORD = os.environ.get("PORTAL_PASSWORD", "demo-pass-2026")
-REVIEWER_KEY = os.environ.get("REVIEWER_KEY", "reviewer-demo")
-SESSION_COOKIE = "bramble_session"
+PASSWORD = os.environ["PORTAL_PASSWORD"]  # no defaults: the portal is public, refuse to start without secrets
+REVIEWER_KEY = os.environ["REVIEWER_KEY"]
+SESSION_COOKIE = "portal_session"
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 DENIAL_LETTER = """SIMULATED NOTICE FOR A HACKATHON DEMO. SYNTHETIC DATA. NOT ISSUED BY AETNA.
 
@@ -47,7 +48,7 @@ CLAIMS = [
     ("CLM-20211", "2026-09-02", "Office visit, established patient (CPT 99214)", "$180.00", "Paid"),
 ]
 
-app = FastAPI(title="Simulated member portal")
+app = FastAPI(title="Simulated member portal", docs_url=None, redoc_url=None, openapi_url=None)
 
 BANNER = ("Simulated insurance portal for a hackathon demo. Not affiliated with or endorsed by Aetna. "
           "All data is synthetic.")
@@ -71,6 +72,8 @@ def reset_db() -> None:
         conn.executescript(
             """
             DROP TABLE IF EXISTS claims; DROP TABLE IF EXISTS appeals; DROP TABLE IF EXISTS sessions;
+            DROP TABLE IF EXISTS filing_codes;
+            CREATE TABLE filing_codes (code TEXT PRIMARY KEY, claim_id TEXT, used INTEGER DEFAULT 0);
             CREATE TABLE claims (id TEXT PRIMARY KEY, date TEXT, service TEXT, amount TEXT, status TEXT);
             CREATE TABLE appeals (confirmation TEXT PRIMARY KEY, claim_id TEXT, letter TEXT,
                                   files TEXT, status TEXT, filed_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -144,12 +147,14 @@ def login(member_id: str = Form(...), password: str = Form(...)) -> RedirectResp
     with db() as conn:
         conn.execute("INSERT INTO sessions VALUES (?)", (token,))
     resp = RedirectResponse("/claims", status_code=303)
-    resp.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax")
+    resp.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax", secure=True)
     return resp
 
 
 @app.get("/logout")
-def logout() -> RedirectResponse:
+def logout(request: Request) -> RedirectResponse:
+    with db() as conn:
+        conn.execute("DELETE FROM sessions WHERE token=?", (request.cookies.get(SESSION_COOKIE, ""),))
     resp = RedirectResponse("/", status_code=303)
     resp.delete_cookie(SESSION_COOKIE)
     return resp
@@ -201,6 +206,7 @@ def appeal_form(claim_id: str, request: Request) -> HTMLResponse:
     return page(
         f"File an appeal for claim {claim_id}",
         f"""<form method="post" action="/claims/{claim_id}/appeal" enctype="multipart/form-data">
+<label for="filing_code">Filing authorization code</label><input id="filing_code" name="filing_code" autocomplete="off">
 <label for="letter">Appeal letter</label><textarea id="letter" name="letter" rows="14"></textarea>
 <label for="documents">Supporting documents (optional)</label><input id="documents" name="documents" type="file" multiple>
 <label><input type="checkbox" name="confirm" value="yes" style="width:auto"> I confirm this appeal is accurate</label>
@@ -214,19 +220,32 @@ async def submit_appeal(
     request: Request,
     letter: str = Form(""),
     confirm: str = Form(""),
+    filing_code: str = Form(""),
     documents: list[UploadFile] = File(default=[]),
 ) -> HTMLResponse:
     require_login(request)
-    claim_or_404(claim_id)
+    claim = claim_or_404(claim_id)
+    with db() as conn:
+        open_appeal = conn.execute("SELECT 1 FROM appeals WHERE claim_id=?", (claim_id,)).fetchone()
+    if claim["status"] != "Denied" or open_appeal:
+        return page("Appeal not submitted", '<p class="denied">This claim already has an appeal or is not denied.</p>')
     if len(letter.strip()) < 50 or confirm != "yes":
         return page("Appeal not submitted", '<p class="denied">Please write your appeal letter and tick the confirmation box.</p>'
                     f'<p><a href="/claims/{claim_id}/appeal">Back to the appeal form</a></p>')
+    with db() as conn:  # one-time code issued only after the customer approves; read/status agents never get one
+        used = conn.execute("UPDATE filing_codes SET used=1 WHERE code=? AND claim_id=? AND used=0",
+                            (filing_code.strip(), claim_id)).rowcount
+    if not used:
+        return page("Appeal not submitted", '<p class="denied">A valid filing authorization code is required.</p>')
     UPLOAD_DIR.mkdir(exist_ok=True)
     names = []
     for doc in documents:
         if doc.filename:
+            data = await doc.read(MAX_UPLOAD_BYTES + 1)
+            if len(data) > MAX_UPLOAD_BYTES:
+                raise HTTPException(413, "File too large")
             safe = Path(doc.filename).name
-            (UPLOAD_DIR / f"{secrets.token_hex(4)}-{safe}").write_bytes(await doc.read())
+            (UPLOAD_DIR / f"{secrets.token_hex(4)}-{safe}").write_bytes(data)
             names.append(safe)
     confirmation = f"APL-{secrets.randbelow(900000) + 100000}"
     with db() as conn:
@@ -272,6 +291,28 @@ def reviewer_decide(key: str = Form(...), confirmation: str = Form(...)) -> dict
         conn.execute("UPDATE appeals SET status='Overturned - claim approved' WHERE confirmation=?", (confirmation,))
         conn.execute("UPDATE claims SET status='Approved on appeal' WHERE id=?", (appeal["claim_id"],))
     return {"confirmation": confirmation, "status": "Overturned - claim approved"}
+
+
+@app.post("/reviewer/grant")
+def reviewer_grant(key: str = Form(...), claim_id: str = Form(...)) -> dict:
+    """Operator-only: issues the one-time filing code after the customer approves in Overturn."""
+    check_reviewer(key)
+    claim_or_404(claim_id)
+    code = f"{secrets.randbelow(900000) + 100000}"
+    with db() as conn:
+        conn.execute("INSERT INTO filing_codes (code, claim_id) VALUES (?, ?)", (code, claim_id))
+    return {"filing_code": code}
+
+
+@app.post("/reviewer/appeal")
+def reviewer_appeal(key: str = Form(...), confirmation: str = Form(...)) -> dict:
+    """Operator-only: the stored letter, so Overturn can verify it matches what the customer approved."""
+    check_reviewer(key)
+    with db() as conn:
+        row = conn.execute("SELECT claim_id, letter FROM appeals WHERE confirmation=?", (confirmation,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Appeal not found")
+    return {"claim_id": row["claim_id"], "letter": row["letter"]}
 
 
 @app.post("/reviewer/reset")

@@ -17,8 +17,12 @@ Speed up agent footage (4-8x) and say so on screen ("4x"); never fake a step.
 | 0:26-0:36 | H live view (4x): agent on the public coverage policy page, highlights the criteria. Cut to evidence table filling with green ticks: "6+ weeks conservative therapy: 8 weeks PT + NSAIDs ✓", "Neurological deficit: documented ✓". | "Then it finds the insurer's own published criteria, and checks Jordan's records against every one." | criteria source URL visible |
 | 0:36-0:44 | Dashboard: drafted letter citing each criterion. Cursor clicks **Approve and file**. | "Jordan reads the letter. Nothing is sent until Jordan approves it." | `You approve. Then it files.` |
 | 0:44-0:51 | H live view (4x): agent pastes the letter, ticks confirm, submits. Confirmation `APL-xxxxxx` appears. | "The agent files the appeal and keeps the confirmation." | `Filed: APL-xxxxxx` |
-| 0:51-0:56 | Calendar card "Day 14: status check" flips. Portal appeals page: **Overturned - claim approved** in green. | "And it keeps checking until there's an answer." | `Overturned ✓` |
-| 0:56-1:00 | End card. | "Overturn. Most people who appeal, win. Now everyone can." | `Overturn · built on H Agents API` |
+| 0:51-0:56 | Agent re-checks the portal appeals page (4x): **Overturned - claim approved** in green, then the dashboard result. | "And it checks back on the decision for you." | `Overturned ✓` / small: `Insurer decision simulated for the demo` |
+| 0:56-1:00 | End card. | "Overturn. Almost nobody appeals. Almost half who do, win." | `Overturn · built on H Agents API` |
+
+Honesty rules for the cut: record only real runs (not `?mock=`) for agent and dashboard shots; the
+insurer's decision is simulated, so its shot carries "Insurer decision simulated for the demo"; the follow-up is
+an on-demand re-check, not a schedule, so never say "keeps checking".
 
 Note: "44%" is the 2023 ACA Marketplace overturn rate (KFF). If the cut uses the Medicare Advantage
 prior-authorisation figure instead, say "80% of appeals win" and change the source line to KFF 2024 MA.

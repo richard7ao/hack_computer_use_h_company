@@ -41,15 +41,28 @@ def clean(criterion: str) -> str:
     return re.sub(r"(\s*[;,]?\s*\b(or|and)\s*$)|\*+", "", criterion.strip()).strip(" ;,")
 
 
+RECORD_WEEKS = 8  # weeks of documented conservative therapy in the record
+
+
+def supported(text: str, found: list[str]) -> bool:
+    """A criterion is claimed only if every concept it requires is in the record, not just one keyword."""
+    weeks = [int(w) for w in re.findall(r"(\d+)\s*weeks?", text)]
+    if any(w > RECORD_WEEKS for w in weeks):
+        return False
+    if re.search(r"progress", text) and not any("progressive" in ev for ev in found):
+        return False
+    return bool(found)
+
+
 def match_evidence(criteria: CoverageCriteria) -> list[Evidence]:
     rows = []
     for c in criteria.criteria:
-        criterion = clean(c.text)
+        criterion = re.sub(r"</?\s*letter\s*>|[<>]", "", clean(c.text))
         text = criterion.lower()
         is_definition = text.split("=")[0].strip() in ("conservative therapy", "conservative management")
         excluded = is_definition or any(x in text for x in EXCLUDE)
         found = [ev for keys, ev in RECORD if any(k in text for k in keys)]
-        rows.append(Evidence(criterion, None if excluded or not found else " ".join(found)))
+        rows.append(Evidence(criterion, " ".join(found) if not excluded and supported(text, found) else None))
     return rows
 
 

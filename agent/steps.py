@@ -5,6 +5,8 @@ import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
+from urllib.parse import urlparse
 
 from hai_agents import Client
 from pydantic import BaseModel, Field
@@ -47,7 +49,8 @@ class AppealConfirmation(BaseModel):
 
 class AppealStatus(BaseModel):
     confirmation_number: str
-    status: str
+    status: Literal["Under review", "Overturned - claim approved", "Upheld - claim denied", "Not found"] = Field(
+        description="The status exactly as the portal shows it, mapped to one of these values")
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,7 @@ class Approval:
 
 CLAIM_ID = re.compile(r"CLM-\d{3,10}")
 CONFIRMATION = re.compile(r"APL-\d{3,10}")
+FILING_CODE = re.compile(r"\d{6}")
 
 
 def checked(value: str, pattern: re.Pattern[str]) -> str:
@@ -74,6 +78,20 @@ def approval_digest(claim_id: str, letter: str) -> str:
 
 def approve(claim_id: str, letter: str) -> Approval:
     return Approval(approval_digest(checked(claim_id, CLAIM_ID), letter))
+
+
+POLICY_HOSTS = ("aetna.com",)  # the insurer in the demo scenario; criteria from any other site are refused
+
+
+def policy_source_ok(url: str) -> bool:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    return parsed.scheme == "https" and any(host == h or host.endswith("." + h) for h in POLICY_HOSTS)
+
+
+def strip_tags(text: str) -> str:
+    """Web and model text must not close the <letter> block in the filing prompt."""
+    return re.sub(r"</?\s*letter\s*>", "", text, flags=re.I)
 
 
 def portal_url() -> str:
@@ -115,21 +133,27 @@ def find_criteria(facts: DenialFacts, on_start: OnStart | None = None) -> Covera
         "and list every criterion under which MRI of the lumbar spine is considered medically necessary, as "
         "written. Return the page title and its exact URL. Read only: do not sign in or submit anything."
     )
-    return run_step(task, CoverageCriteria, on_start, max_steps=50)
+    criteria = run_step(task, CoverageCriteria, on_start, max_steps=50)
+    if not policy_source_ok(criteria.source_url):
+        raise ValueError(f"Criteria came from {criteria.source_url!r}, not the insurer's own site; refusing to cite it.")
+    return criteria
 
 
 def file_appeal(
-    claim_id: str, letter: str, approval: Approval, on_start: OnStart | None = None
+    claim_id: str, letter: str, approval: Approval, filing_code: str, on_start: OnStart | None = None
 ) -> AppealConfirmation:
     if approval.digest != approval_digest(checked(claim_id, CLAIM_ID), letter):
         raise PermissionError("Not approved: the customer must approve this exact letter for this claim.")
     task = (
         f"{portal_login_text()} Open My claims, open claim {claim_id}, click 'File an appeal'. "
+        f"In 'Filing authorization code' enter {checked(filing_code, FILING_CODE)}. "
         "In the 'Appeal letter' box, enter exactly the text between <letter> tags. Tick the confirmation box, "
         "click 'Submit appeal', and report the confirmation number shown.\n"
-        f"<letter>\n{letter}\n</letter>"
+        f"<letter>\n{strip_tags(letter)}\n</letter>"
     )
-    return run_step(task, AppealConfirmation, on_start)
+    conf = run_step(task, AppealConfirmation, on_start)
+    checked(conf.confirmation_number, CONFIRMATION)
+    return conf
 
 
 def check_status(confirmation_number: str, on_start: OnStart | None = None) -> AppealStatus:

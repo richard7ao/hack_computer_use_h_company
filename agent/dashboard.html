@@ -308,7 +308,7 @@ const ICON = {
   check: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.3l3 2.9 6-6.4"/></svg>',
   out: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7 9M11 9.5V13H3V5h3.5"/></svg>',
 };
-const isWin = st => /overturn|approved/i.test(st || "");
+const isWin = st => st === "Overturned - claim approved";  // exact schema value, never a regex on free text
 
 let letterTouched = false, editing = false, last = null;
 const since = {};
@@ -454,7 +454,7 @@ function headCopy(s, steps) {
   if (steps.file.status === "running") return { h: "Filing your appeal", l: "The agent is submitting your approved letter in the insurer's portal." };
   if (steps.approve.status === "running") {
     const n = s.evidence.filter(e => e.met).length;
-    return { h: "Your appeal is ready for review", l: `Your records meet ${n} of the ${s.evidence.length} criteria in the insurer's published policy. Read the letter, edit it if you like, then approve it. Nothing is filed until you do.` };
+    return { h: "Your appeal is ready for review", l: `Your records meet ${n} qualifying ${n === 1 ? "criterion" : "criteria"} in the insurer's published policy, and any one is enough. Read the letter, edit it if you like, then approve it. Nothing is filed until you do.` };
   }
   if (any) return { h: "Building your appeal", l: "The agent is reading your denial, then finding the insurer's own coverage policy to argue against it." };
   return { h: "Fight a denied claim", l: "Overturn reads your denial, finds the insurer's published coverage policy, and drafts an appeal from your medical records. Nothing is filed until you approve." };
@@ -526,7 +526,7 @@ function render(s) {
   $("grid").classList.toggle("hidden", !showGrid);
   if (s.criteria) {
     const src = s.criteria;
-    setHTML($("grid"), `<div class="grid-h"><h2 id="grid-h">Policy criteria against your records</h2><span class="count">${met.length} of ${s.evidence.length} met</span></div>
+    setHTML($("grid"), `<div class="grid-h"><h2 id="grid-h">Policy criteria against your records</h2><span class="count">${met.length} met · any one qualifies</span></div>
       <p class="sub">From <a href="${esc(safeUrl(src.source_url))}" target="_blank" rel="noopener">${esc(src.source_title)}</a></p>
       ${met.length ? `<table class="rg"><thead><tr><th scope="col">Ref</th><th scope="col">Policy criterion</th><th scope="col">Your records</th><th scope="col">Result</th></tr></thead><tbody>
       ${met.map((e, i) => `<tr id="crit-${i + 1}"><td><span class="ref">${i + 1}</span></td><td class="crit">${esc(e.criterion)}</td><td class="rec">${esc(e.evidence)}</td><td><span class="met">${ICON.check}Met</span></td></tr>`).join("")}

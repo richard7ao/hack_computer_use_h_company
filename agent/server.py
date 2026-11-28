@@ -1,5 +1,7 @@
 """Local dashboard + orchestrator. Runs the pipeline in a background thread and exposes its state as JSON."""
 
+import copy
+import json
 import os
 import threading
 import urllib.parse
@@ -8,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -23,7 +26,8 @@ STEP_NAMES = {
     "status": "Follow up on the appeal status",
 }
 
-app = FastAPI(title="Overturn")
+app = FastAPI(title="Overturn", docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])  # blocks DNS rebinding
 lock = threading.Lock()
 state: dict[str, Any] = {}
 
@@ -32,6 +36,7 @@ def reset_state() -> None:
     with lock:
         state.clear()
         state.update(
+            run_id=state.get("run_id", 0) + 1 if state else 1,
             steps={k: {"name": v, "status": "waiting", "session": None, "view": None, "error": None}
                    for k, v in STEP_NAMES.items()},
             facts=None, criteria=None, evidence=[], letter=None, confirmation=None, appeal_status=None,
@@ -39,6 +44,11 @@ def reset_state() -> None:
 
 
 reset_state()
+
+
+def busy() -> bool:
+    """True while an H session or the drafting step is in flight (approve 'running' only means waiting for you)."""
+    return any(v["status"] == "running" for k, v in state["steps"].items() if k != "approve")
 
 
 def set_step(key: str, **fields: Any) -> None:
@@ -73,11 +83,26 @@ def investigate() -> None:
     set_step("approve", status="running")
 
 
-def file_and_follow_up(letter: str, approval: steps.Approval) -> None:
-    claim_id = state["facts"]["claim_id"]
-    conf = run_h("file", steps.file_appeal, claim_id, letter, approval)
+def portal_operator(path: str, **fields: str) -> dict[str, Any]:
+    """Operator-only portal calls (filing codes, stored-letter check, demo reviewer). Key never reaches an agent."""
+    data = urllib.parse.urlencode({"key": os.environ["REVIEWER_KEY"], **fields}).encode()
+    with urllib.request.urlopen(f"{steps.portal_url()}{path}", data, timeout=15) as resp:
+        return json.loads(resp.read())
+
+
+def same_text(a: str, b: str) -> bool:
+    return " ".join(a.split()) == " ".join(b.split())
+
+
+def file_and_follow_up(claim_id: str, letter: str, approval: steps.Approval) -> None:
+    code = portal_operator("/reviewer/grant", claim_id=claim_id)["filing_code"]
+    conf = run_h("file", steps.file_appeal, claim_id, letter, approval, code)
+    stored = portal_operator("/reviewer/appeal", confirmation=conf.confirmation_number)
     with lock:
         state["confirmation"] = conf.confirmation_number
+    if not same_text(stored["letter"], letter):
+        set_step("file", status="failed", error="The filed letter does not match the letter you approved.")
+        return
     check()
 
 
@@ -94,8 +119,11 @@ def background(fn: Any, *args: Any) -> None:
 def _safe(fn: Any, *args: Any) -> None:
     try:
         fn(*args)
-    except Exception:
-        pass  # the failing step already recorded its error in state for the dashboard
+    except Exception as exc:
+        with lock:  # run_h already marked its own step; anything else still running is marked here
+            for step in state["steps"].values():
+                if step["status"] == "running" and step is not state["steps"]["approve"]:
+                    step.update(status="failed", error=step["error"] or str(exc))
 
 
 @app.get("/")
@@ -114,11 +142,25 @@ def mock_run() -> FileResponse:
 @app.get("/api/state")
 def get_state() -> dict[str, Any]:
     with lock:
-        return state
+        return copy.deepcopy(state)
+
+
+def portal_reachable() -> bool:
+    """Quick tunnels expire; an H agent pointed at a dead URL loops for its whole step budget."""
+    try:
+        with urllib.request.urlopen(f"{steps.portal_url()}/", timeout=10) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
 
 
 @app.post("/api/run")
 def run() -> dict[str, bool]:
+    with lock:
+        if busy():
+            raise HTTPException(409, "A run is already in progress")
+    if not portal_reachable():
+        raise HTTPException(503, f"The insurer portal at {steps.portal_url()} is unreachable; restart the tunnel.")
     reset_state()
     background(investigate)
     return {"started": True}
@@ -130,28 +172,29 @@ class ApproveBody(BaseModel):
 
 @app.post("/api/approve")
 def approve(body: ApproveBody) -> dict[str, bool]:
-    if state["steps"]["draft"]["status"] != "done" or not state["facts"]:
-        raise HTTPException(409, "Nothing to approve yet")
-    with lock:
+    with lock:  # check-and-set in one critical section: a double click cannot file twice
+        if state["steps"]["approve"]["status"] != "running" or not state["facts"]:
+            raise HTTPException(409, "Nothing waiting for approval")
+        state["steps"]["approve"]["status"] = "done"
         state["letter"] = body.letter
-    set_step("approve", status="done")
-    background(file_and_follow_up, body.letter, steps.approve(state["facts"]["claim_id"], body.letter))
+        claim_id = state["facts"]["claim_id"]
+    background(file_and_follow_up, claim_id, body.letter, steps.approve(claim_id, body.letter))
     return {"approved": True}
 
 
 @app.post("/api/check")
 def recheck() -> dict[str, bool]:
-    if not state["confirmation"]:
-        raise HTTPException(409, "No appeal filed yet")
+    with lock:
+        if not state["confirmation"] or busy():
+            raise HTTPException(409, "No filed appeal, or a step is still running")
+        state["steps"]["status"]["status"] = "running"
     background(check)
     return {"started": True}
 
 
 @app.post("/api/demo/overturn")
 def demo_overturn() -> dict[str, Any]:
-    """Demo-only: plays the insurer's reviewer deciding the appeal in the mock portal."""
+    """Demo-only: plays the insurer's reviewer deciding the appeal in the simulated portal."""
     if not state["confirmation"]:
         raise HTTPException(409, "No appeal filed yet")
-    data = urllib.parse.urlencode({"key": os.environ["REVIEWER_KEY"], "confirmation": state["confirmation"]}).encode()
-    with urllib.request.urlopen(f"{steps.portal_url()}/reviewer/decide", data, timeout=15) as resp:
-        return {"ok": resp.status == 200}
+    return portal_operator("/reviewer/decide", confirmation=state["confirmation"])
