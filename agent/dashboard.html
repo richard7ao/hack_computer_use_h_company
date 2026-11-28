@@ -4,103 +4,566 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overturn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0f1714;--panel:#17221d;--line:#2a3a32;--ink:#e8efe9;--mute:#93a69a;--go:#4cc38a;--warn:#f0b54a;--bad:#ef6b6b;--accent:#7cc4ff}
+:root{
+  --paper:#f6f5f2; --page:#fff; --ink:#1a1a19; --ink-2:#45443f; --ink-3:#66655f;
+  --line:#e3e1dc; --line-2:#d3d0c9; --accent:#1f5a47; --accent-bg:#e9f0ec; --bad:#b42318;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  --sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 ui-sans-serif,system-ui,-apple-system,sans-serif}
-.wrap{max-width:1180px;margin:0 auto;padding:24px 16px 48px}
-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-h1{margin:0;font-size:30px;letter-spacing:-.02em}
-h1 span{color:var(--go)}
-.sub{color:var(--mute);margin:4px 0 0}
-button{font:inherit;font-weight:650;border:0;border-radius:8px;padding:12px 20px;cursor:pointer}
-.primary{background:var(--go);color:#06140d}
-.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button:disabled{opacity:.4;cursor:default}
-.grid{display:grid;grid-template-columns:340px 1fr;gap:18px;margin-top:22px}
-@media (max-width:860px){.grid{grid-template-columns:1fr}}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
-.step{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
-.step:last-child{border-bottom:0}
-.dot{flex:0 0 14px;height:14px;border-radius:50%;margin-top:4px;background:var(--line)}
-.running .dot{background:var(--warn);animation:pulse 1s infinite}
-.done .dot{background:var(--go)} .failed .dot{background:var(--bad)}
-@keyframes pulse{50%{opacity:.35}}
-.step a{color:var(--accent);font-size:14px}
-.err{color:var(--bad);font-size:13px}
-h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 10px}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.fact{background:var(--bg);border-radius:8px;padding:10px}
-.fact b{display:block;font-size:12px;color:var(--mute);font-weight:500}
-table{width:100%;border-collapse:collapse;font-size:14px}
-td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
-.met{color:var(--go);font-weight:700}.no{color:var(--mute)}
-textarea{width:100%;min-height:300px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px;font:14px/1.5 ui-monospace,Menlo,monospace}
-.result{font-size:22px;font-weight:700}
-.result.win{color:var(--go)}
-.stack>*+*{margin-top:18px}
-.hidden{display:none}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+h1,h2,h3{margin:0;font-weight:500}
+p{margin:0}
+.hidden{display:none!important}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:28px;padding:14px 48px;
+  background:rgba(246,245,242,.78);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+  border-bottom:1px solid var(--line)}
+.brand{font:500 24px/1 var(--serif);letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.brand svg{width:22px;height:22px}
+.case{display:flex;gap:20px;color:var(--ink-3);font-size:14px;margin-right:auto;min-width:0}
+.case span+span{padding-left:20px;border-left:1px solid var(--line-2)}
+.case b{color:var(--ink);font-weight:500}
+
+/* buttons */
+.btn{font:500 15px/1 var(--sans);border-radius:8px;padding:12px 18px;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:#fff;
+  transition:background .2s var(--ease),opacity .2s}
+.btn:hover:not(:disabled){background:#33332f}
+.btn.quiet{background:var(--page);color:var(--ink);border-color:var(--line-2)}
+.btn.quiet:hover:not(:disabled){background:#f0efeb}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.linkbtn{font:400 13px/1.4 var(--sans);background:none;border:0;padding:4px 0;color:var(--ink-3);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.linkbtn:hover{color:var(--ink)}
+
+/* shell */
+.app{max-width:1880px;margin:0 auto;padding:36px 48px 32px;display:grid;grid-template-columns:288px minmax(0,1fr);
+  grid-template-areas:"rail head" "rail main";column-gap:56px;row-gap:28px;align-items:start}
+.head{grid-area:head}
+.main{grid-area:main;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);gap:32px;align-items:start}
+.rail{grid-area:rail;position:sticky;top:96px}
+.col{display:flex;flex-direction:column;gap:24px;min-width:0}
+
+/* page header */
+.head h1{font:400 44px/1.1 var(--serif);letter-spacing:-.015em;max-width:24ch}
+.lede{color:var(--ink-2);font-size:17px;line-height:1.55;margin-top:10px;max-width:68ch}
+.head.win{display:grid;grid-template-columns:auto 1fr;column-gap:24px;align-items:center}
+.head.win .seal{grid-row:span 2}
+.head.win h1{font-size:54px;color:var(--accent)}
+.seal{width:64px;height:64px;border-radius:50%;background:var(--accent);display:grid;place-items:center}
+.seal svg{width:30px;height:30px}
+.seal path{stroke-dasharray:30;stroke-dashoffset:30;animation:draw .8s .15s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.notice{color:var(--bad);font-size:14px;margin-top:10px}
+
+/* panels */
+.panel{background:var(--page);border:1px solid var(--line);border-radius:12px;padding:24px 26px}
+.panel h2,.sec-h{font:500 21px/1.25 var(--serif);letter-spacing:-.005em}
+.sub{color:var(--ink-3);font-size:14px;margin-top:4px}
+.sub a{color:var(--ink-2);text-underline-offset:3px}
+
+/* rail */
+.claim{padding-bottom:22px;border-bottom:1px solid var(--line)}
+.claim .svc{font:400 22px/1.25 var(--serif);margin:6px 0 16px}
+.claim .id{font-size:14px;color:var(--ink-3)}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;font-size:14px}
+dl.kv dt{color:var(--ink-3)}
+dl.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.rail h2{font:500 17px/1.3 var(--serif);margin:22px 0 10px}
+ol.steps{list-style:none;margin:0;padding:0}
+.step{display:grid;grid-template-columns:22px 1fr;gap:12px;padding:10px 0;position:relative}
+.step:not(:last-child)::after{content:"";position:absolute;left:10.5px;top:36px;bottom:-6px;width:1px;background:var(--line-2)}
+.mk{width:22px;height:22px;border-radius:50%;border:1px solid var(--line-2);background:var(--page);display:grid;place-items:center;margin-top:1px}
+.mk svg{width:12px;height:12px}
+.step[data-s="done"] .mk{background:var(--ink);border-color:var(--ink)}
+.step[data-s="running"] .mk{border:2px solid var(--line);border-top-color:var(--ink);animation:spin 1.4s linear infinite}
+.step[data-s="you"] .mk{border:2px solid var(--ink)}
+.step[data-s="failed"] .mk{background:var(--bad);border-color:var(--bad)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.step .nm{font-size:14.5px;line-height:1.35}
+.step[data-s="waiting"] .nm{color:var(--ink-3)}
+.step .st{font-size:13px;color:var(--ink-3);margin-top:2px}
+.step .watch{display:inline-block;font-size:13px;font-weight:500;margin-top:4px;text-underline-offset:3px}
+.err{color:var(--bad);font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+
+/* live agent card */
+.live{position:relative;display:block;text-decoration:none;border-radius:14px;padding:3px;
+  background:linear-gradient(135deg,#e7e5df,#f3f2ee 40%,#dfddd6);isolation:isolate;overflow:hidden}
+.live::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.55;
+  background-image:linear-gradient(var(--line-2) 1px,transparent 1px),linear-gradient(90deg,var(--line-2) 1px,transparent 1px);
+  background-size:28px 28px;-webkit-mask-image:radial-gradient(80% 90% at 85% 10%,#000,transparent 75%);mask-image:radial-gradient(80% 90% at 85% 10%,#000,transparent 75%)}
+.live-in{border-radius:11px;padding:24px 26px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.9);box-shadow:0 18px 40px -28px rgba(26,26,25,.35)}
+.live-top{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:var(--ink-2)}
+.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:8px;vertical-align:1px;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+.elapsed{font-variant-numeric:tabular-nums;color:var(--ink-3)}
+.live h2{font:400 30px/1.2 var(--serif);letter-spacing:-.01em;margin:14px 0 8px}
+.live p{color:var(--ink-2);font-size:15.5px;max-width:58ch}
+.live-cta{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:20px}
+.live-cta .btn{display:inline-flex;align-items:center;gap:10px}
+.live-cta .btn svg{width:15px;height:15px}
+.live-cta small{font-size:13px;color:var(--ink-3)}
+a.live:hover .live-in{background:rgba(255,255,255,.86)}
+a.live:hover .btn{background:#33332f}
+
+/* denial */
+.denial dl.kv{margin-top:16px;grid-template-columns:150px 1fr;font-size:14.5px}
+.denial dl.kv dd{text-align:left}
+.qlab{margin-top:18px;font-size:13px;color:var(--ink-3)}
+.quote{margin-top:6px;padding:12px 16px;border-left:2px solid var(--ink);background:#faf9f7;font:italic 400 16px/1.5 var(--serif);color:var(--ink-2)}
+
+/* review grid */
+.grid-h{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+.count{font-size:14px;color:var(--ink-3);white-space:nowrap}
+table.rg{width:100%;border-collapse:collapse;margin-top:18px;font-size:14.5px}
+.rg th{font-weight:500;font-size:13px;color:var(--ink-3);text-align:left;padding:0 12px 10px;border-bottom:1px solid var(--line-2)}
+.rg td{padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+.rg th:first-child,.rg td:first-child{padding-left:0;width:40px}
+.rg th:last-child,.rg td:last-child{padding-right:0;width:84px}
+.rg tr{transition:background .25s var(--ease)}
+.rg tr:target,.rg tr.hl{background:#f4f3ef}
+.rg .crit{font-family:var(--serif);font-size:16px;color:var(--ink)}
+.rg .rec{color:var(--ink-2)}
+.ref{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border:1px solid var(--line-2);border-radius:5px;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink-2);background:var(--page)}
+.met{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-weight:500;font-size:14px}
+.met svg{width:14px;height:14px}
+details.others{margin-top:14px}
+details.others summary{cursor:pointer;font-size:14px;color:var(--ink-2);padding:6px 0;list-style:none;display:flex;align-items:center;gap:8px}
+details.others summary::-webkit-details-marker{display:none}
+details.others summary::before{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .2s var(--ease)}
+details.others[open] summary::before{transform:rotate(45deg)}
+details.others ul{margin:6px 0 0;padding:0 0 0 18px;color:var(--ink-3);font-size:14px}
+details.others li{padding:3px 0}
+.pending{color:var(--ink-3);font-size:14.5px;margin-top:12px}
+
+/* appeal status */
+.filed{display:grid;grid-template-columns:auto 1fr;gap:16px 40px;align-items:end}
+.filed .lab{margin-bottom:4px}
+.filed .lab{font-size:13px;color:var(--ink-3)}
+.conf{font:400 34px/1.1 var(--serif);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.astatus{font-size:17px;font-weight:500}
+.astatus.ok{color:var(--accent)}
+.filed-actions{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+
+/* letter document */
+.doc-h{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.page{background:var(--page);border:1px solid var(--line);border-radius:4px;padding:56px 64px 48px;
+  box-shadow:0 1px 0 rgba(26,26,25,.03),0 24px 48px -32px rgba(26,26,25,.28)}
+.page .lh{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding-bottom:18px;margin-bottom:26px;border-bottom:1px solid var(--ink)}
+.page .lh b{font:500 19px/1.2 var(--serif)}
+.page .lh span{font-size:13px;color:var(--ink-3);text-align:right}
+.body{font:400 17px/1.65 var(--serif);color:var(--ink);overflow-wrap:anywhere}
+.body p+p,.body p+ul,.body ul+p{margin-top:14px}
+.body p.meta{font:400 14px/1.6 var(--sans);color:var(--ink-2)}
+.body ul{list-style:none;margin:0;padding:0 0 0 18px;border-left:1px solid var(--line-2)}
+.body li+li{margin-top:12px}
+mark.cited{background:linear-gradient(transparent 62%,var(--accent-bg) 62%);color:inherit;padding:0 1px}
+a.cite{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin:0 2px 0 4px;vertical-align:2px;
+  border:1px solid var(--accent);border-radius:4px;font:500 12px/1 var(--sans);color:var(--accent);text-decoration:none;background:var(--page)}
+a.cite:hover,a.cite:focus-visible{background:var(--accent);color:#fff}
+textarea#letter{display:block;width:100%;min-height:520px;border:1px dashed var(--line-2);border-radius:4px;padding:12px 14px;margin:-13px -15px;width:calc(100% + 30px);
+  font:400 16px/1.65 var(--serif);color:var(--ink);background:#fcfcfb;resize:vertical;overflow:hidden}
+textarea#letter:focus{outline:none;border-color:var(--ink-3);background:var(--page)}
+.notes{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-size:13.5px;color:var(--ink-2)}
+.notes h3{font:500 14px/1.3 var(--sans);color:var(--ink);margin-bottom:8px}
+.notes ol{list-style:none;margin:0;padding:0}
+.notes li{display:grid;grid-template-columns:30px 1fr;gap:4px;padding:5px 0}
+.notes i{font-family:var(--serif);font-size:15px;color:var(--ink)}
+.notes a{text-underline-offset:3px}
+.approve{display:flex;align-items:center;gap:20px;margin-top:20px;flex-wrap:wrap}
+.approve .btn{padding:15px 26px;font-size:16px}
+.approve p{font-size:14px;color:var(--ink-2);max-width:46ch}
+.blank{padding:56px 64px;border:1px dashed var(--line-2);border-radius:4px;background:rgba(255,255,255,.5);color:var(--ink-3);font-size:15px;min-height:420px}
+.blank i{display:block;height:9px;border-radius:2px;background:#ebe9e4;margin:16px 0}
+
+#grid{order:1}
+.live h2.small{font-size:24px;margin:8px 0 6px}
+@media (min-width:1361px){
+  #letterSec{position:sticky;top:90px}
+  .page{max-height:calc(100vh - 440px);overflow:auto;scrollbar-width:thin}
+}
+footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;color:var(--ink-3)}
+
+/* responsive */
+@media (max-width:1360px){
+  .main{grid-template-columns:1fr}
+  .app{grid-template-columns:250px minmax(0,1fr);column-gap:36px}
+}
+@media (max-width:860px){
+  .top{padding:12px 16px;gap:12px;flex-wrap:wrap}
+  .case{order:3;width:100%;font-size:13px;gap:12px;flex-wrap:wrap}
+  .case span+span{padding-left:0;border-left:0}
+  .top .btn{margin-left:auto;padding:10px 14px}
+  .app{grid-template-columns:1fr;grid-template-areas:"head" "main" "rail";padding:24px 16px;row-gap:24px}
+  .rail{position:static}
+  .head h1{font-size:32px}
+  .head.win h1{font-size:34px}
+  .head.win{column-gap:16px}
+  .seal{width:48px;height:48px}
+  .lede{font-size:16px}
+  .panel{padding:20px 18px}
+  .live-in{padding:20px 18px}
+  .live h2{font-size:25px}
+  .denial dl.kv{grid-template-columns:1fr;gap:2px}
+  .denial dl.kv dd{margin-bottom:8px}
+  .rg thead{display:none}
+  .rg tr,.rg td{display:block;width:auto!important;padding:0}
+  .rg tr{padding:14px 0;border-bottom:1px solid var(--line)}
+  .rg td{border:0;padding:3px 0!important}
+  .filed{grid-template-columns:1fr}
+  .conf{font-size:28px}
+  .page{padding:28px 20px 24px}
+  .page .lh{flex-direction:column;gap:4px}
+  .page .lh span{text-align:left}
+  .body{font-size:16px}
+  .blank{padding:28px 20px;min-height:260px}
+  footer{padding:8px 16px 28px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .seal path{stroke-dashoffset:0}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div><h1>Over<span>turn</span></h1><p class="sub">Your insurance denial, appealed for you. Nothing is filed until you approve.</p></div>
-    <button class="primary" id="fight">Fight this denial</button>
-  </header>
-  <div class="grid">
-    <div class="panel" id="steps"></div>
-    <div class="stack">
-      <div class="panel hidden" id="factsPanel"><h2>The denial</h2><div class="facts" id="facts"></div></div>
-      <div class="panel hidden" id="evPanel"><h2>Coverage criteria vs your records</h2><p class="sub" id="source"></p><table id="ev"></table></div>
-      <div class="panel hidden" id="letterPanel"><h2>Your appeal letter</h2><textarea id="letter"></textarea>
-        <p><button class="primary" id="approve">Approve and file</button></p></div>
-      <div class="panel hidden" id="resultPanel"><h2>Appeal</h2><div class="result" id="result"></div>
-        <p><button class="ghost" id="recheck">Check status again</button> <button class="ghost" id="overturn" title="Demo only: plays the insurer's reviewer">Reviewer decides (demo)</button></p></div>
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 14a8 8 0 0 0 15 2"/><path d="M20 10A8 8 0 0 0 5 8"/><path d="M19 4v4h-4"/><path d="M5 20v-4h4"/></svg>Overturn</div>
+  <div class="case" id="case"></div>
+  <button class="btn" id="fight" type="button">Fight this denial</button>
+</header>
+
+<div class="app">
+  <div class="head" id="head"></div>
+
+  <main class="main">
+    <div class="col">
+      <div id="live"></div>
+      <section class="panel hidden" id="filedPanel" aria-labelledby="filed-h">
+        <h2 id="filed-h">Appeal status</h2>
+        <div class="filed" style="margin-top:16px">
+          <div><div class="lab">Confirmation number</div><div class="conf" id="conf"></div></div>
+          <div><div class="lab">Status</div><div class="astatus" id="astatus"></div></div>
+        </div>
+        <div class="filed-actions">
+          <button class="btn quiet" id="recheck" type="button">Check status again</button>
+          <button class="linkbtn" id="overturn" type="button" title="Demo only: plays the insurer's reviewer in the simulated portal">Reviewer decides (demo)</button>
+        </div>
+      </section>
+      <section class="panel denial hidden" id="denial" aria-labelledby="denial-h"></section>
+      <section class="panel hidden" id="grid" aria-labelledby="grid-h"></section>
     </div>
-  </div>
+
+    <section class="col" id="letterSec" aria-labelledby="letter-h">
+      <div>
+        <div class="doc-h">
+          <h2 class="sec-h" id="letter-h">Appeal letter</h2>
+          <button class="btn quiet hidden" id="edit" type="button">Edit letter</button>
+        </div>
+        <div class="blank" id="blank"><p>The appeal letter appears here once your records are matched to the insurer's policy.</p><i style="width:70%"></i><i></i><i style="width:88%"></i><i style="width:52%"></i></div>
+        <article class="page hidden" id="page" aria-label="Appeal letter">
+          <div class="lh"><b>Request for internal appeal</b><span id="lhMeta"></span></div>
+          <div class="body" id="preview"></div>
+          <label for="letter" class="hidden" id="letterLabel">Edit the appeal letter</label>
+          <textarea id="letter" class="hidden" spellcheck="true"></textarea>
+          <div class="notes" id="notes"></div>
+        </article>
+        <div class="approve hidden" id="approveBar">
+          <button class="btn" id="approve" type="button">Approve and file</button>
+          <p>Nothing is filed until you approve. The agent then submits this letter in your insurer's portal.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="rail" id="rail" aria-label="Appeal progress"></aside>
 </div>
+<footer>Simulated claim. Not affiliated with Aetna. Built on H Agents API.</footer>
+
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : "#"; } catch { return "#"; } };
-let letterTouched = false;
-$("letter").addEventListener("input", () => letterTouched = true);
-const post = (url, body) => fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : null});
-$("fight").onclick = () => { letterTouched = false; post("/api/run"); };
-$("approve").onclick = () => post("/api/approve", {letter: $("letter").value});
-$("recheck").onclick = () => post("/api/check");
-$("overturn").onclick = () => post("/api/demo/overturn");
+// only touch the DOM when the markup changed, so open disclosures, focus and links survive the 1.5 s poll
+const setHTML = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
+const ORDER = ["read", "criteria", "draft", "approve", "file", "status"];
+const DOING = {
+  read: "Signed in to your insurer's portal, reading the denial and its reason code.",
+  criteria: "Searching the public web for the insurer's own published coverage policy for this service.",
+  draft: "Matching your medical records to each criterion in the policy, then drafting the appeal.",
+  file: "Submitting your approved letter in the insurer's portal.",
+  status: "Checking the appeal in the portal until the insurer posts a decision.",
+};
+const ICON = {
+  done: '<svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3l2.3 2.2 4.7-5"/></svg>',
+  failed: '<svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg>',
+  check: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.3l3 2.9 6-6.4"/></svg>',
+  out: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7 9M11 9.5V13H3V5h3.5"/></svg>',
+};
+const isWin = st => /overturn|approved/i.test(st || "");
+
+let letterTouched = false, editing = false, last = null;
+const since = {};
+
+/* ---------- mock mode: ?mock=investigating|review|filed|overturned renders a fixture, never calls the API ---------- */
+const MOCKS = ["investigating", "review", "filed", "overturned"];
+let mock = new URLSearchParams(location.search).get("mock");
+if (!MOCKS.includes(mock)) mock = null;
+
+function fixture(name) {
+  const at = MOCKS.indexOf(name);
+  const view = "https://agents.hcompany.ai/live/demo-session";
+  const st = (k, status) => ({ name: {read:"Read the denial in the insurer portal",criteria:"Find the insurer's published coverage criteria",draft:"Match medical records and draft the appeal",approve:"You review and approve",file:"File the appeal in the portal",status:"Follow up on the appeal status"}[k],
+    status, session: status === "waiting" || ["draft","approve"].includes(k) ? null : "ses_" + k, view: status === "waiting" || ["draft","approve"].includes(k) ? null : view, error: null });
+  const plan = [
+    {read:"done",criteria:"running",draft:"waiting",approve:"waiting",file:"waiting",status:"waiting"},
+    {read:"done",criteria:"done",draft:"done",approve:"running",file:"waiting",status:"waiting"},
+    {read:"done",criteria:"done",draft:"done",approve:"done",file:"done",status:"running"},
+    {read:"done",criteria:"done",draft:"done",approve:"done",file:"done",status:"done"},
+  ][at];
+  const facts = { claim_id:"CLM-20481", member_name:"Jordan Ellis", plan:"Aetna Choice POS II (simulated)", service:"MRI lumbar spine without contrast",
+    cpt_code:"72148", date_of_service:"2026-10-14", reason_code:"MN-01", denial_reason:"Not medically necessary",
+    criteria_cited:"Failed conservative therapy or a progressive neurological deficit.", appeal_deadline_days:180 };
+  const met = [
+    ["Persistent back or neck pain with radiculopathy as evidenced by pain plus objective findings of motor or reflex changes in the consecutive nerve root distribution, and no improvement after 6 weeks of conservative therapy",
+     "8 weeks of conservative therapy (12 PT sessions, daily naproxen 500 mg), no improvement"],
+    ["Rapidly progressing neurological deficit, or major motor weakness",
+     "Left ankle dorsiflexion weakness 4/5, reduced left L5 sensation, worse than 3 weeks earlier"],
+  ];
+  const other = ["Suspected spinal cord compression", "Suspected cauda equina syndrome", "Suspected spinal infection, such as discitis or epidural abscess",
+    "Known or suspected malignancy with new back pain", "Suspected vertebral fracture after significant trauma", "Spondylolisthesis not responding to 4 weeks of conservative therapy",
+    "Pre-operative planning for scheduled spine surgery", "Post-operative evaluation within 12 months of spine surgery", "Suspected inflammatory or demyelinating disease of the spinal cord"];
+  const criteria = { source_title:"Aetna Clinical Policy Bulletin 0236: MRI and CT of the Spine", source_url:"https://www.aetna.com/cpb/medical/data/200_299/0236.html",
+    criteria: [...met.map(m => ({ text: m[0] })), ...other.map(t => ({ text: t }))] };
+  const evidence = [...met.map(([c, e]) => ({ criterion: c, evidence: e, met: true })), ...other.map(c => ({ criterion: c, evidence: null, met: false }))];
+  const letter = `To: Appeals Department
+Re: Request for internal appeal, claim ${facts.claim_id}
+Member: ${facts.member_name}, ${facts.plan}
+Service: ${facts.service} (CPT ${facts.cpt_code}), date of service ${facts.date_of_service}
+
+I am requesting an internal appeal of the denial of this claim (reason code ${facts.reason_code}, "not medically necessary"). The denial states that the claim did not document: ${facts.criteria_cited.replace(/[. ]+$/, "")}.
+
+My medical records document that the published coverage criteria for this service are met. Source: ${criteria.source_title} (${criteria.source_url}).
+
+${met.map(([c, e]) => `- Criterion: ${c}\n  Evidence: ${e}`).join("\n")}
+
+Because these criteria are met, the MRI was medically necessary. I ask that you reverse the denial and process the claim for payment. Please confirm receipt of this appeal in writing.
+
+Sincerely,
+${facts.member_name}`;
+  return {
+    steps: Object.fromEntries(ORDER.map(k => [k, st(k, plan[k])])),
+    facts, criteria: at >= 1 ? criteria : null, evidence: at >= 1 ? evidence : [], letter: at >= 1 ? letter : null,
+    confirmation: at >= 2 ? "APL-332116" : null,
+    appeal_status: at === 2 ? "Received, under review" : at === 3 ? "Overturned - claim approved" : null,
+  };
+}
+function goMock(name) {
+  mock = name; editing = false; letterTouched = false;
+  history.replaceState(null, "", "?mock=" + name);
+  render(fixture(name));
+}
+
+// mock only: arrow keys step through the four states (for recording), ignored while typing in the letter
+document.addEventListener("keydown", e => {
+  if (!mock || e.target.closest("textarea") || !["ArrowRight", "ArrowLeft"].includes(e.key)) return;
+  const i = MOCKS.indexOf(mock) + (e.key === "ArrowRight" ? 1 : -1);
+  if (MOCKS[i]) goMock(MOCKS[i]);
+});
+
+/* ---------- actions ---------- */
+async function post(url, body) {
+  $("notice") && ($("notice").textContent = "");
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : null });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); showNotice(d.detail || `Request failed (${r.status})`); }
+  } catch (e) { showNotice("Could not reach the Overturn server."); }
+}
+function showNotice(t) { const n = $("notice"); if (n) n.textContent = t; }
+$("fight").onclick = () => mock ? goMock(mock === "investigating" ? "review" : "investigating") : (letterTouched = false, editing = false, post("/api/run"));
+$("approve").onclick = () => mock ? goMock("filed") : (editing = false, post("/api/approve", { letter: $("letter").value }));
+$("recheck").onclick = () => mock ? goMock(mock) : post("/api/check");
+$("overturn").onclick = () => mock ? goMock("overturned") : post("/api/demo/overturn");
+$("letter").addEventListener("input", e => { letterTouched = true; fit(e.target); });
+$("edit").onclick = () => {
+  editing = !editing;
+  if (last) render(last);
+  if (editing) { fit($("letter")); $("letter").focus(); }
+};
+const fit = ta => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+// hovering a citation chip highlights its row in the review grid
+document.addEventListener("mouseover", e => {
+  const c = e.target.closest && e.target.closest("a.cite");
+  document.querySelectorAll(".rg tr.hl").forEach(r => r.classList.remove("hl"));
+  if (c) { const row = $("crit-" + c.dataset.ref); if (row) row.classList.add("hl"); }
+});
+
+/* ---------- letter typesetting with citation chips ---------- */
+const norm = s => String(s || "").replace(/\s+/g, " ").trim();
+function cite(raw, cites) {
+  const low = raw.toLowerCase(), hits = [];
+  cites.forEach(c => c.needles.forEach(n => {
+    const k = low.indexOf(n.toLowerCase());
+    if (n.length >= 12 && k >= 0) hits.push([k, k + n.length, c.i]);
+  }));
+  hits.sort((a, b) => a[0] - b[0]);
+  let out = "", pos = 0;
+  for (const [s, e, i] of hits) {
+    if (s < pos) continue;
+    out += esc(raw.slice(pos, s)) + `<mark class="cited">${esc(raw.slice(s, e))}</mark><a class="cite" href="#crit-${i}" data-ref="${i}" aria-label="Citation ${i}, see criterion ${i} in the review grid">${i}</a>`;
+    pos = e;
+  }
+  return out + esc(raw.slice(pos));
+}
+function typeset(text, cites) {
+  return text.replace(/\r/g, "").split(/\n\s*\n/).map((p, pi) => {
+    const lines = p.split("\n").filter(l => l.trim());
+    if (!lines.length) return "";
+    if (lines.some(l => /^\s*- /.test(l))) {
+      const items = [];
+      lines.forEach(l => /^\s*- /.test(l) ? items.push([l.replace(/^\s*- /, "")]) : items.length && items[items.length - 1].push(l.trim()));
+      return "<ul>" + items.map(it => "<li>" + it.map(l => cite(norm(l), cites)).join("<br>") + "</li>").join("") + "</ul>";
+    }
+    const keep = pi === 0 || lines.every(l => l.length < 60);
+    const html = keep ? lines.map(l => cite(norm(l), cites)).join("<br>") : cite(norm(lines.join(" ")), cites);
+    return `<p${pi === 0 ? ' class="meta"' : ""}>${html}</p>`;
+  }).join("");
+}
+
+/* ---------- render ---------- */
+function headCopy(s, steps) {
+  const f = s.facts, any = ORDER.some(k => steps[k].status !== "waiting");
+  const failed = ORDER.find(k => steps[k].status === "failed");
+  if (failed) return { h: "The agent stopped", l: `${steps[failed].name} failed. The error is shown next to that step. Fix the cause, then fight the denial again.` };
+  if (isWin(s.appeal_status)) return { win: true, h: s.appeal_status, l: f ? `Your insurer reversed the ${f.reason_code} denial on appeal ${s.confirmation}. The claim for ${f.service} on ${f.date_of_service} is now covered.` : `Appeal ${s.confirmation} was decided in your favour.` };
+  if (s.confirmation) return { h: "Appeal filed", l: "Your insurer has the appeal. The agent checks the portal and reports the decision here." };
+  if (steps.file.status === "running") return { h: "Filing your appeal", l: "The agent is submitting your approved letter in the insurer's portal." };
+  if (steps.approve.status === "running") {
+    const n = s.evidence.filter(e => e.met).length;
+    return { h: "Your appeal is ready for review", l: `Your records meet ${n} of the ${s.evidence.length} criteria in the insurer's published policy. Read the letter, edit it if you like, then approve it. Nothing is filed until you do.` };
+  }
+  if (any) return { h: "Building your appeal", l: "The agent is reading your denial, then finding the insurer's own coverage policy to argue against it." };
+  return { h: "Fight a denied claim", l: "Overturn reads your denial, finds the insurer's published coverage policy, and drafts an appeal from your medical records. Nothing is filed until you approve." };
+}
 
 function render(s) {
-  $("steps").innerHTML = "<h2>Agent progress</h2>" + Object.values(s.steps).map(st => `
-    <div class="step ${st.status}"><div class="dot"></div><div>${esc(st.name)}
-      ${st.view ? `<br><a href="${esc(safeUrl(st.view))}" target="_blank" rel="noopener">Watch the H agent live</a>` : ""}
-      ${st.error ? `<div class="err">${esc(st.error)}</div>` : ""}</div></div>`).join("");
-  const f = s.facts;
-  $("factsPanel").classList.toggle("hidden", !f);
-  if (f) $("facts").innerHTML = [["Claim", f.claim_id], ["Service", f.service], ["CPT", f.cpt_code],
-    ["Reason", f.reason_code], ["Appeal window", f.appeal_deadline_days + " days"]]
-    .map(([k, v]) => `<div class="fact"><b>${k}</b>${esc(v)}</div>`).join("");
-  $("evPanel").classList.toggle("hidden", !s.criteria);
-  if (s.criteria) {
-    $("source").innerHTML = `Source: <a style="color:var(--accent)" href="${esc(safeUrl(s.criteria.source_url))}" target="_blank" rel="noopener">${esc(s.criteria.source_title)}</a>`;
-    $("ev").innerHTML = "<tr><th>Criterion</th><th>Your records</th><th></th></tr>" + s.evidence.map(e =>
-      `<tr><td>${esc(e.criterion)}</td><td>${esc(e.evidence || "Not claimed")}</td><td class="${e.met ? "met" : "no"}">${e.met ? "✓ Met" : "—"}</td></tr>`).join("");
+  last = s;
+  const steps = s.steps, f = s.facts;
+  ORDER.forEach(k => { if (steps[k].status === "running") since[k] = since[k] || (mock ? Date.now() - 84000 : Date.now()); else delete since[k]; });
+
+  // header
+  const c = headCopy(s, steps);
+  $("head").classList.toggle("win", !!c.win);
+  setHTML($("head"), (c.win ? `<div class="seal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>` : "")
+    + `<h1>${esc(c.h)}</h1><p class="lede">${esc(c.l)}</p><p class="notice" id="notice" role="status"></p>`);
+  setHTML($("case"), f ? `<span>Claim <b>${esc(f.claim_id)}</b></span><span>${esc(f.member_name)}</span><span>${esc(f.plan)}</span>` : "");
+
+  // live agent card: current running step, linked to its H live view
+  const cur = ORDER.find(k => steps[k].status === "running");
+  let live = "";
+  if (cur === "approve") {
+    live = `<a class="live" href="#letter-h"><div class="live-in"><div class="live-top"><span>The agent is waiting for you</span></div>
+      <h2 class="small">Review and approve the appeal</h2><p>The agent has paused. Read the letter and its citations, then approve it to file.</p>
+      <div class="live-cta"><span class="btn">Go to the letter</span></div></div></a>`;
+  } else if (cur) {
+    const st = steps[cur], url = st.view ? safeUrl(st.view) : null;
+    const inner = `<div class="live-in"><div class="live-top"><span><span class="pulse" aria-hidden="true"></span>Agent working now</span><span class="elapsed" data-since="${cur}"></span></div>
+      <h2>${esc(st.name)}</h2><p>${esc(DOING[cur] || "")}</p>
+      ${url ? `<div class="live-cta"><span class="btn">Watch the agent live ${ICON.out}</span><small>Opens the agent's browser in a new tab</small></div>` : ""}</div>`;
+    live = url ? `<a class="live" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Watch the agent live: ${esc(st.name)}">${inner}</a>` : `<div class="live">${inner}</div>`;
   }
-  $("letterPanel").classList.toggle("hidden", !s.letter);
-  if (s.letter && !letterTouched && document.activeElement !== $("letter")) $("letter").value = s.letter;
-  $("approve").disabled = s.steps.approve.status !== "running";
-  $("resultPanel").classList.toggle("hidden", !s.confirmation);
+  setHTML($("live"), live);
+
+  // rail
+  const stepsHtml = ORDER.map(k => {
+    const st = steps[k], you = k === "approve" && st.status === "running";
+    const ds = you ? "you" : st.status;
+    const label = you ? "Waiting for you" : { waiting: "Not started", running: "In progress", done: "Done", failed: "Failed" }[st.status] || esc(st.status);
+    return `<li class="step" data-s="${esc(ds)}"${st.status === "running" ? ' aria-current="step"' : ""}><span class="mk" aria-hidden="true">${ICON[st.status] || ""}</span><div>
+      <div class="nm">${esc(st.name)}</div><div class="st">${label}</div>
+      ${st.view && (st.status === "running" || st.status === "done") ? `<a class="watch" href="${esc(safeUrl(st.view))}" target="_blank" rel="noopener">Watch the agent live</a>` : ""}
+      ${st.error ? `<div class="err">${esc(st.error)}</div>` : ""}</div></li>`;
+  }).join("");
+  setHTML($("rail"), (f ? `<div class="claim"><div class="id">Claim ${esc(f.claim_id)}</div><div class="svc">${esc(f.service)}</div>
+    <dl class="kv"><dt>CPT</dt><dd>${esc(f.cpt_code)}</dd><dt>Date of service</dt><dd>${esc(f.date_of_service)}</dd>
+    <dt>Denial</dt><dd>${isWin(s.appeal_status) ? "Reversed" : esc(f.reason_code)}</dd><dt>Appeal window</dt><dd>${esc(f.appeal_deadline_days)} days</dd></dl></div>` : "")
+    + `<h2>Steps</h2><ol class="steps">${stepsHtml}</ol>`);
+
+  // appeal status
+  $("filedPanel").classList.toggle("hidden", !s.confirmation);
   if (s.confirmation) {
-    const st = s.appeal_status || "Checking…";
-    $("result").textContent = `${s.confirmation} · ${st}`;
-    $("result").classList.toggle("win", /overturn|approved/i.test(st));
+    $("conf").textContent = s.confirmation;
+    $("astatus").textContent = s.appeal_status || "Checking";
+    $("astatus").classList.toggle("ok", isWin(s.appeal_status));
   }
-  $("fight").disabled = Object.values(s.steps).some(x => x.status === "running") && s.steps.approve.status !== "running";
+
+  // denial
+  $("denial").classList.toggle("hidden", !f);
+  $("denial").style.order = s.criteria ? 2 : 0; // once the policy is in, the review grid matters more than the denial
+  if (f) setHTML($("denial"), `<h2 id="denial-h">The denial</h2><p class="sub">Read by the agent from your insurer's portal</p>
+    <dl class="kv"><dt>Member</dt><dd>${esc(f.member_name)}</dd><dt>Plan</dt><dd>${esc(f.plan)}</dd>
+    <dt>Service</dt><dd>${esc(f.service)} (CPT ${esc(f.cpt_code)})</dd><dt>Reason</dt><dd>${esc(f.reason_code)}, ${esc(f.denial_reason)}</dd></dl>
+    ${f.criteria_cited ? `<p class="qlab">What the insurer says is missing</p><p class="quote">${esc(f.criteria_cited)}</p>` : ""}`);
+
+  // review grid
+  const met = s.evidence.filter(e => e.met), other = s.evidence.filter(e => !e.met);
+  const cites = met.map((e, i) => ({ i: i + 1, needles: [norm(e.criterion), norm(e.evidence)] }));
+  const showGrid = !!s.criteria || steps.criteria.status === "running";
+  $("grid").classList.toggle("hidden", !showGrid);
+  if (s.criteria) {
+    const src = s.criteria;
+    setHTML($("grid"), `<div class="grid-h"><h2 id="grid-h">Policy criteria against your records</h2><span class="count">${met.length} of ${s.evidence.length} met</span></div>
+      <p class="sub">From <a href="${esc(safeUrl(src.source_url))}" target="_blank" rel="noopener">${esc(src.source_title)}</a></p>
+      ${met.length ? `<table class="rg"><thead><tr><th scope="col">Ref</th><th scope="col">Policy criterion</th><th scope="col">Your records</th><th scope="col">Result</th></tr></thead><tbody>
+      ${met.map((e, i) => `<tr id="crit-${i + 1}"><td><span class="ref">${i + 1}</span></td><td class="crit">${esc(e.criterion)}</td><td class="rec">${esc(e.evidence)}</td><td><span class="met">${ICON.check}Met</span></td></tr>`).join("")}
+      </tbody></table>` : `<p class="pending">None of the policy's criteria matched your records.</p>`}
+      ${other.length ? `<details class="others"><summary>${other.length} other ${other.length === 1 ? "criterion" : "criteria"} in the policy, not claimed</summary><ul>${other.map(e => `<li>${esc(e.criterion)}</li>`).join("")}</ul></details>` : ""}`);
+  } else if (showGrid) {
+    setHTML($("grid"), `<h2 id="grid-h">Policy criteria against your records</h2><p class="pending">Searching the public web for the insurer's published coverage policy.</p>`);
+  }
+
+  // letter
+  const ta = $("letter"), hasLetter = !!s.letter, canEdit = steps.approve.status === "running";
+  if (!canEdit) editing = false;
+  if (hasLetter && !letterTouched && !editing && document.activeElement !== ta) ta.value = s.letter;
+  $("blank").classList.toggle("hidden", hasLetter);
+  $("page").classList.toggle("hidden", !hasLetter);
+  $("edit").classList.toggle("hidden", !hasLetter || !canEdit);
+  $("edit").textContent = editing ? "Done editing" : "Edit letter";
+  $("approveBar").classList.toggle("hidden", !hasLetter || s.confirmation);
+  $("approve").disabled = !canEdit;
+  ta.classList.toggle("hidden", !editing);
+  $("preview").classList.toggle("hidden", editing);
+  if (hasLetter) {
+    setHTML($("lhMeta"), f ? `${esc(f.claim_id)}<br>${esc(f.member_name)}` : "");
+    if (!editing) setHTML($("preview"), typeset(ta.value, cites));
+    setHTML($("notes"), met.length ? `<h3>Citations</h3><ol>${met.map((e, i) => `<li><span class="ref">${i + 1}</span><div><i>${esc(e.criterion)}</i><br>Your records: ${esc(e.evidence)}</div></li>`).join("")}
+      ${s.criteria ? `<li><span></span><div>Source: <a href="${esc(safeUrl(s.criteria.source_url))}" target="_blank" rel="noopener">${esc(s.criteria.source_title)}</a></div></li>` : ""}</ol>` : "");
+  }
+
+  $("fight").disabled = ORDER.some(k => steps[k].status === "running") && steps.approve.status !== "running";
+  tickTimers();
 }
+
+function tickTimers() {
+  document.querySelectorAll("[data-since]").forEach(el => {
+    const t0 = since[el.dataset.since]; if (!t0) return;
+    const sec = Math.max(0, Math.floor((Date.now() - t0) / 1000));
+    el.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  });
+}
+setInterval(tickTimers, 1000);
+
 async function tick() { try { render(await (await fetch("/api/state")).json()); } catch (e) {} setTimeout(tick, 1500); }
-tick();
+if (mock) render(fixture(mock)); else tick();
 </script>
 </body>
 </html>

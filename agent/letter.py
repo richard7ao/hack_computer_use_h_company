@@ -55,7 +55,8 @@ Member: {facts.member_name}, Member ID W448210533, {facts.plan}
 Service: {facts.service} (CPT {facts.cpt_code}), date of service {facts.date_of_service}
 
 I am requesting an internal appeal of the denial of this claim (reason code {facts.reason_code}, "not medically
-necessary"). The denial states that the claim did not document: {facts.criteria_cited.rstrip(". ")}.
+necessary"). The denial says the submitted information did not show that the coverage criteria in
+{facts.policy_cited} were met.
 
 My medical records document that the published coverage criteria for this service are met. Source:
 {criteria.source_title} ({criteria.source_url}).
