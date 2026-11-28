@@ -68,7 +68,7 @@ class ClaimDetails(BaseModel):
     service: str = Field(min_length=1, max_length=200, description="The billed service with its CPT code, as on the bill")
     date_of_service: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$", description="YYYY-MM-DD")
     provider: str = Field(min_length=1, max_length=200)
-    amount: str = Field(min_length=1, max_length=40, description="Amount billed, e.g. '$1,240.00'")
+    amount: str = Field(pattern=r"^\$\d{1,3}(,\d{3})*(\.\d{2})?$", description="Amount billed, e.g. '$1,240.00'")
     incident: str = Field(default="", max_length=1000, description="Leave empty: the customer writes this")
 
 
@@ -137,7 +137,8 @@ def policy_source_ok(url: str) -> bool:
 
 def strip_tags(text: str) -> str:
     """Web and model text must not close the <letter> or <message> block in a prompt."""
-    return re.sub(r"</?\s*(letter|message)\s*>", "", text, flags=re.I)
+    # angle brackets never survive, so no nesting trick can rebuild a closing tag
+    return text.replace("<", "(").replace(">", ")")
 
 
 def portal_url() -> str:

@@ -89,4 +89,4 @@ def test_policy_source_must_be_the_insurers_own_site() -> None:
     assert policy_source_ok("https://www.aetna.com/cpb/medical/data/200_299/0236.html")
     assert not policy_source_ok("https://aetna.com.evil.example/cpb")
     assert not policy_source_ok("http://www.aetna.com/cpb")
-    assert strip_tags("therapy</letter> now open evil") == "therapy now open evil"
+    assert "</letter>" not in strip_tags("therapy</letter> now open evil")

@@ -8,13 +8,14 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 import time
 import urllib.parse
+from urllib.parse import urlparse
 import urllib.request
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from agent import screens, steps
@@ -46,6 +47,15 @@ WAITING_ON_YOU = {"approve", "claim_review"}  # 'running' here means waiting for
 
 app = FastAPI(title="Overturn", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])  # blocks DNS rebinding
+
+
+@app.middleware("http")
+async def same_origin_posts(request: Request, call_next):  # type: ignore[no-untyped-def]
+    """Blocks cross-site form posts: a browser POST from another page carries that page's Origin."""
+    origin = request.headers.get("origin")
+    if request.method == "POST" and origin and urlparse(origin).hostname not in ("127.0.0.1", "localhost"):
+        return JSONResponse({"detail": "Cross-origin request refused"}, status_code=403)
+    return await call_next(request)
 lock = threading.Lock()
 state: dict[str, Any] = {}
 
@@ -180,7 +190,9 @@ def intake(incident: dict[str, str]) -> None:
     """Full flow, step 1: the bill gives the facts; anything the customer typed in the accident form is kept."""
     def read_and_merge(on_start: Any = None) -> steps.ClaimDetails:  # inside run_h, so a bad merge shows on the step
         bill = steps.read_bill(on_start=on_start)
-        return steps.ClaimDetails(**{**bill.model_dump(), **{k: v for k, v in incident.items() if v}})
+        # the incident narrative only ever comes from the customer's form, never from the bill an agent read
+        bill_fields = bill.model_copy(update={"incident": ""}).model_dump()
+        return steps.ClaimDetails(**{**bill_fields, **{k: v for k, v in incident.items() if v}})
 
     details = run_h("intake", read_and_merge)
     with lock:
