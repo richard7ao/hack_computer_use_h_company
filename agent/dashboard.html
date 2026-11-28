@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overturn</title>
+<style>
+:root{--bg:#0f1714;--panel:#17221d;--line:#2a3a32;--ink:#e8efe9;--mute:#93a69a;--go:#4cc38a;--warn:#f0b54a;--bad:#ef6b6b;--accent:#7cc4ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 ui-sans-serif,system-ui,-apple-system,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 16px 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:30px;letter-spacing:-.02em}
+h1 span{color:var(--go)}
+.sub{color:var(--mute);margin:4px 0 0}
+button{font:inherit;font-weight:650;border:0;border-radius:8px;padding:12px 20px;cursor:pointer}
+.primary{background:var(--go);color:#06140d}
+.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.4;cursor:default}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:18px;margin-top:22px}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.step{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.dot{flex:0 0 14px;height:14px;border-radius:50%;margin-top:4px;background:var(--line)}
+.running .dot{background:var(--warn);animation:pulse 1s infinite}
+.done .dot{background:var(--go)} .failed .dot{background:var(--bad)}
+@keyframes pulse{50%{opacity:.35}}
+.step a{color:var(--accent);font-size:14px}
+.err{color:var(--bad);font-size:13px}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 10px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fact{background:var(--bg);border-radius:8px;padding:10px}
+.fact b{display:block;font-size:12px;color:var(--mute);font-weight:500}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+.met{color:var(--go);font-weight:700}.no{color:var(--mute)}
+textarea{width:100%;min-height:300px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px;font:14px/1.5 ui-monospace,Menlo,monospace}
+.result{font-size:22px;font-weight:700}
+.result.win{color:var(--go)}
+.stack>*+*{margin-top:18px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Over<span>turn</span></h1><p class="sub">Your insurance denial, appealed for you. Nothing is filed until you approve.</p></div>
+    <button class="primary" id="fight">Fight this denial</button>
+  </header>
+  <div class="grid">
+    <div class="panel" id="steps"></div>
+    <div class="stack">
+      <div class="panel hidden" id="factsPanel"><h2>The denial</h2><div class="facts" id="facts"></div></div>
+      <div class="panel hidden" id="evPanel"><h2>Coverage criteria vs your records</h2><p class="sub" id="source"></p><table id="ev"></table></div>
+      <div class="panel hidden" id="letterPanel"><h2>Your appeal letter</h2><textarea id="letter"></textarea>
+        <p><button class="primary" id="approve">Approve and file</button></p></div>
+      <div class="panel hidden" id="resultPanel"><h2>Appeal</h2><div class="result" id="result"></div>
+        <p><button class="ghost" id="recheck">Check status again</button> <button class="ghost" id="overturn" title="Demo only: plays the insurer's reviewer">Reviewer decides (demo)</button></p></div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let letterTouched = false;
+$("letter").addEventListener("input", () => letterTouched = true);
+const post = (url, body) => fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : null});
+$("fight").onclick = () => { letterTouched = false; post("/api/run"); };
+$("approve").onclick = () => post("/api/approve", {letter: $("letter").value});
+$("recheck").onclick = () => post("/api/check");
+$("overturn").onclick = () => post("/api/demo/overturn");
+
+function render(s) {
+  $("steps").innerHTML = "<h2>Agent progress</h2>" + Object.values(s.steps).map(st => `
+    <div class="step ${st.status}"><div class="dot"></div><div>${esc(st.name)}
+      ${st.view ? `<br><a href="${esc(st.view)}" target="_blank" rel="noopener">Watch the H agent live</a>` : ""}
+      ${st.error ? `<div class="err">${esc(st.error)}</div>` : ""}</div></div>`).join("");
+  const f = s.facts;
+  $("factsPanel").classList.toggle("hidden", !f);
+  if (f) $("facts").innerHTML = [["Claim", f.claim_id], ["Service", f.service], ["CPT", f.cpt_code],
+    ["Reason", f.reason_code], ["Appeal window", f.appeal_deadline_days + " days"]]
+    .map(([k, v]) => `<div class="fact"><b>${k}</b>${esc(v)}</div>`).join("");
+  $("evPanel").classList.toggle("hidden", !s.criteria);
+  if (s.criteria) {
+    $("source").innerHTML = `Source: <a style="color:var(--accent)" href="${esc(s.criteria.source_url)}" target="_blank" rel="noopener">${esc(s.criteria.source_title)}</a>`;
+    $("ev").innerHTML = "<tr><th>Criterion</th><th>Your records</th><th></th></tr>" + s.evidence.map(e =>
+      `<tr><td>${esc(e.criterion)}</td><td>${esc(e.evidence || "Not claimed")}</td><td class="${e.met ? "met" : "no"}">${e.met ? "✓ Met" : "—"}</td></tr>`).join("");
+  }
+  $("letterPanel").classList.toggle("hidden", !s.letter);
+  if (s.letter && !letterTouched && document.activeElement !== $("letter")) $("letter").value = s.letter;
+  $("approve").disabled = s.steps.approve.status !== "running";
+  $("resultPanel").classList.toggle("hidden", !s.confirmation);
+  if (s.confirmation) {
+    const st = s.appeal_status || "Checking…";
+    $("result").textContent = `${s.confirmation} · ${st}`;
+    $("result").classList.toggle("win", /overturn|approved/i.test(st));
+  }
+  $("fight").disabled = Object.values(s.steps).some(x => x.status === "running") && s.steps.approve.status !== "running";
+}
+async function tick() { try { render(await (await fetch("/api/state")).json()); } catch (e) {} setTimeout(tick, 1500); }
+tick();
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -51,11 +52,26 @@ class AppealStatus(BaseModel):
 class Approval:
     """Issued only by the customer's Approve click; binds the approval to the exact letter text."""
 
-    letter_sha256: str
+    digest: str
 
 
-def approve(letter: str) -> Approval:
-    return Approval(hashlib.sha256(letter.encode()).hexdigest())
+CLAIM_ID = re.compile(r"CLM-\d{3,10}")
+CONFIRMATION = re.compile(r"APL-\d{3,10}")
+
+
+def checked(value: str, pattern: re.Pattern[str]) -> str:
+    """IDs come from model output; validate before they go into another agent's prompt."""
+    if not pattern.fullmatch(value):
+        raise ValueError(f"Unexpected id format: {value!r}")
+    return value
+
+
+def approval_digest(claim_id: str, letter: str) -> str:
+    return hashlib.sha256(f"{claim_id}\n{letter}".encode()).hexdigest()
+
+
+def approve(claim_id: str, letter: str) -> Approval:
+    return Approval(approval_digest(checked(claim_id, CLAIM_ID), letter))
 
 
 def portal_url() -> str:
@@ -105,8 +121,8 @@ def find_criteria(facts: DenialFacts, on_start: OnStart | None = None) -> Covera
 def file_appeal(
     claim_id: str, letter: str, approval: Approval, on_start: OnStart | None = None
 ) -> AppealConfirmation:
-    if approval.letter_sha256 != hashlib.sha256(letter.encode()).hexdigest():
-        raise PermissionError("Letter changed after approval; the customer must approve this exact letter.")
+    if approval.digest != approval_digest(checked(claim_id, CLAIM_ID), letter):
+        raise PermissionError("Not approved: the customer must approve this exact letter for this claim.")
     task = (
         f"{portal_login_text()} Open My claims, open claim {claim_id}, click 'File an appeal'. "
         "In the 'Appeal letter' box, enter exactly the text between <letter> tags. Tick the confirmation box, "
@@ -118,7 +134,8 @@ def file_appeal(
 
 def check_status(confirmation_number: str, on_start: OnStart | None = None) -> AppealStatus:
     task = (
-        f"{portal_login_text()} Open My appeals and report the status of appeal {confirmation_number}. "
+        f"{portal_login_text()} Open My appeals and report the status of appeal "
+        f"{checked(confirmation_number, CONFIRMATION)}. "
         "Do not change anything."
     )
     return run_step(task, AppealStatus, on_start)

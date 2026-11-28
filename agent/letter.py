@@ -1,0 +1,68 @@
+"""Match coverage criteria to the customer's medical record and draft the appeal letter."""
+
+from dataclasses import dataclass
+
+from agent.steps import CoverageCriteria, DenialFacts
+
+# Synthetic medical record for the demo customer. Each entry: (keywords it answers, evidence sentence).
+RECORD: list[tuple[tuple[str, ...], str]] = [
+    (
+        ("conservative", "therapy", "weeks", "physical", "nsaid", "medication", "treatment"),
+        "8 weeks of conservative therapy from 2026-08-17 to 2026-10-12: 12 supervised physical therapy sessions "
+        "and daily naproxen 500 mg, without improvement (Dr. A. Okafor, Eastside Family Practice, note 2026-10-12).",
+    ),
+    (
+        ("neurolog", "deficit", "weakness", "radicul", "foot drop", "numb", "red flag", "red-flag"),
+        "New progressive neurological deficit: left ankle dorsiflexion weakness 4/5 and reduced left L5 sensation "
+        "on 2026-10-12, worse than on 2026-09-21 (5/5).",
+    ),
+]
+
+# Criteria naming a condition the customer does not have are never claimed, even if they mention therapy.
+EXCLUDE = ("spondylolisthesis", "fracture", "trauma", "infect", "tumor", "cancer", "malignan", "cauda", "myelitis",
+           "hospital", "surgery", "postoperative", "pregnan", "=")
+
+# shortcut: keyword matching, not a model; upgrade to an LLM judge if criteria wording varies beyond the demo case.
+
+
+@dataclass(frozen=True)
+class Evidence:
+    criterion: str
+    evidence: str | None
+
+    @property
+    def met(self) -> bool:
+        return self.evidence is not None
+
+
+def match_evidence(criteria: CoverageCriteria) -> list[Evidence]:
+    rows = []
+    for c in criteria.criteria:
+        text = c.text.lower()
+        excluded = any(x in text for x in EXCLUDE)
+        found = None if excluded else next((ev for keys, ev in RECORD if any(k in text for k in keys)), None)
+        rows.append(Evidence(c.text, found))
+    return rows
+
+
+def draft_letter(facts: DenialFacts, criteria: CoverageCriteria, evidence: list[Evidence]) -> str:
+    met = [e for e in evidence if e.met]
+    points = "\n".join(f"- Criterion: {e.criterion}\n  Evidence: {e.evidence}" for e in met)
+    return f"""To: Bramble Health Appeals Department
+Re: Request for internal appeal, claim {facts.claim_id}
+Member: {facts.member_name}, Member ID BRM-448210, {facts.plan}
+Service: {facts.service} (CPT {facts.cpt_code}), date of service {facts.date_of_service}
+
+I am requesting an internal appeal of the denial of this claim (reason code {facts.reason_code}, "not medically
+necessary"). The denial states that the claim did not document {facts.criteria_cited}
+
+My medical records document that the published coverage criteria for this service are met. Source:
+{criteria.source_title} ({criteria.source_url}).
+
+{points}
+
+Because these criteria are met, the MRI was medically necessary. I ask that you reverse the denial and process
+the claim for payment. Please confirm receipt of this appeal in writing.
+
+Sincerely,
+{facts.member_name}"""
