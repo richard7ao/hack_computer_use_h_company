@@ -17,9 +17,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
-PAGE = HERE / 'problem.html'
+PAGE = HERE / os.environ.get('PAGE', 'problem.html')  # page to render, e.g. PAGE=problem_v2.html
 OUT = HERE / 'out'
-STILLS = OUT / 'stills'
+STILLS = OUT / os.environ.get('STILLS', 'stills')  # stills folder name under out/
 FPS, BEAT = 60, 0.5
 SUB = int(os.environ.get('SUB', 4))  # subframes per frame; 8 removes ghosting on fast zooms
 NAME = os.environ.get('NAME', 'problem')  # output name, so a re-render never overwrites a file in use
@@ -54,8 +54,8 @@ def stills():
         browser.close()
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', '1', '-i', str(STILLS / 'b%02d.png'),
                     '-vf', f'scale=480:-2,tile=8x{math.ceil(n / 8)}:padding=6:color=white',
-                    '-frames:v', '1', str(OUT / 'stills_sheet.png')], check=True)
-    print(f'{n} stills -> {STILLS}, sheet -> {OUT / "stills_sheet.png"}')
+                    '-frames:v', '1', str(OUT / f'{STILLS.name}_sheet.png')], check=True)
+    print(f'{n} stills -> {STILLS}, sheet -> {OUT / f"{STILLS.name}_sheet.png"}')
 
 
 def at(times):

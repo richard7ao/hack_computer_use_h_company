@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overturn problem v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,400&display=block" rel="stylesheet">
+<!-- Opening 24 s (12 bars at 120 BPM) of the Overturn demo, v2 story: policies -> incident -> claim -> denial -> stats.
+     Every frame is a pure function of time: window.seek(t) sets every style; no transitions, timers or state between frames.
+     From 16 s on it is identical to problem.html so the last frame still cuts into the demo half.
+     Rendered by render_problem.py with PAGE=problem_v2.html. -->
+<style>
+:root { --bg:#F6F5F2; --ink:#17181A; --mute:#5E5C57; --line:#DEDBD3; --go:#1F5C46; --track:#ECEAE6; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); }
+body { font-family: Geist, system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+#cam { position: absolute; left: 960px; top: 540px; width: 0; height: 0; transform-origin: 0 0; }
+#shape { position: absolute; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 28px 56px -28px rgba(0,0,0,.22); }
+#o { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.layer { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; visibility: hidden; }
+.abs { position: absolute; white-space: nowrap; line-height: 1; }
+.mid { transform: translate(-50%, -50%); }
+.vmid { transform: translateY(-50%); }
+.rmid { transform: translate(-100%, -50%); }
+.tnum { font-variant-numeric: tabular-nums; }
+.mut { color: var(--mute); }
+.serif { font-family: Newsreader, Georgia, serif; font-weight: 500; letter-spacing: -.02em; }
+.rule { position: absolute; height: 2px; background: var(--line); }
+.ico { position: absolute; width: 52px; height: 52px; border-radius: 26px; background: var(--ink); }
+.mc { position: absolute; width: 430px; height: 210px; border-radius: 20px; background: var(--bg); border: 2px solid var(--line); overflow: hidden; }
+.mc .ico { left: 26px; top: 26px; }
+.mc .t { position: absolute; left: 28px; top: 102px; font-size: 32px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.mc .s { position: absolute; left: 28px; top: 148px; font-size: 21px; line-height: 1; white-space: nowrap; color: var(--mute); }
+.mc .a { position: absolute; right: 26px; top: 42px; font-size: 19px; line-height: 1; color: var(--mute); }
+.box { position: absolute; height: 64px; border-radius: 12px; background: var(--bg); border: 2px solid var(--line); }
+#fbtn { position: absolute; top: 153px; height: 64px; border-radius: 32px; overflow: hidden; }
+#fbtn div { position: absolute; left: 50%; top: 50%; color: #fff; font-size: 26px; font-weight: 600; white-space: nowrap; line-height: 1;
+            display: flex; align-items: center; gap: 10px; }
+#stamp { position: absolute; left: 165px; top: 34px; border: 5px solid var(--ink); border-radius: 12px;
+         padding: 16px 26px 18px; text-align: center; color: var(--ink); }
+#stamp b { display: block; font-size: 62px; font-weight: 800; letter-spacing: .08em; line-height: 1; }
+#stamp span { display: block; font-size: 20px; font-weight: 600; letter-spacing: .02em; margin-top: 8px; }
+.dot { position: absolute; top: -11px; width: 22px; height: 22px; border-radius: 11px; border: 2px solid #fff; }
+#tip { position: absolute; padding: 13px 18px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 22px;
+       font-weight: 500; white-space: nowrap; line-height: 1; }
+#cursor { position: absolute; left: 0; top: 0; z-index: 10; transform-origin: 0 0; filter: drop-shadow(0 2px 3px rgba(0,0,0,.28)); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="cam">
+    <div id="shape"><div id="o">
+      <!-- bars 1-2: your insurance, 2x2 policy cards; Health grows to fill -->
+      <div class="layer" id="L_grid">
+        <div class="abs vmid" id="ghead" style="left:-440px;top:-246px;font-size:34px;font-weight:600;letter-spacing:-.01em">Your insurance</div>
+        <div class="abs rmid mut" id="gsub" style="left:440px;top:-246px;font-size:21px">4 policies</div>
+        <div class="mc" id="mc1" style="left:10px;top:-190px">
+          <div class="ico"><svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 30l3-7h14l3 7v5H16z"/><circle cx="20.5" cy="35" r="2"/><circle cx="31.5" cy="35" r="2"/></svg></div>
+          <div class="a">Active</div><div class="t">Auto</div><div class="s">Liability + collision</div></div>
+        <div class="mc" id="mc2" style="left:-440px;top:40px">
+          <div class="ico"><svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 26l10-9 10 9"/><path d="M19 24v11h14V24"/></svg></div>
+          <div class="a">Active</div><div class="t">Home</div><div class="s">Renters · 2 bedroom</div></div>
+        <div class="mc" id="mc3" style="left:10px;top:40px">
+          <div class="ico"><svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 29l22-8-4 13-6-4-4 4v-6z"/></svg></div>
+          <div class="a">Active</div><div class="t">Travel</div><div class="s">Annual multi-trip</div></div>
+        <div class="mc" id="mc0" style="z-index:2"><div id="mc0in">
+          <div class="ico"><svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round">
+            <path d="M26 18v16M18 26h16"/></svg></div>
+          <div class="a">Active</div><div class="t">Health</div><div class="s">Aetna Choice POS II (simulated)</div></div></div>
+      </div>
+      <div class="layer" id="L_hdet">
+        <div class="abs vmid mut" style="left:-420px;top:-226px;font-size:21px;font-weight:600;letter-spacing:.08em">HEALTH</div>
+        <div class="abs rmid mut" style="left:420px;top:-226px;font-size:21px">Simulated plan</div>
+        <div class="abs vmid" style="left:-420px;top:-150px;font-size:58px;font-weight:600;letter-spacing:-.02em">Aetna Choice POS II</div>
+        <div class="rule" style="left:-420px;top:-82px;width:840px"></div>
+      </div>
+      <div class="layer" id="L_hrows">
+        <div class="abs vmid mut" style="left:-420px;top:-20px;font-size:23px">Member</div>
+        <div class="abs vmid" style="left:-150px;top:-20px;font-size:30px;font-weight:500">Jordan Ellis</div>
+        <div class="abs vmid mut" style="left:-420px;top:50px;font-size:23px">Member ID</div>
+        <div class="abs vmid tnum" style="left:-150px;top:50px;font-size:30px;font-weight:500">W448210533</div>
+        <div class="abs vmid mut" style="left:-420px;top:120px;font-size:23px">Deductible</div>
+        <div class="abs vmid tnum" style="left:-150px;top:120px;font-size:30px;font-weight:500">$2,000</div>
+      </div>
+      <!-- bars 3-4: incident note, then the claim form fills itself -->
+      <div class="layer" id="L_nhead">
+        <div class="abs vmid mut" style="left:-350px;top:-150px;font-size:22px">Incident note</div>
+        <div class="abs rmid mut" style="left:350px;top:-150px;font-size:22px">Jordan Ellis</div>
+        <div class="rule" style="left:-350px;top:-118px;width:700px"></div>
+      </div>
+      <div class="layer" id="L_nl1"><div class="abs vmid" style="left:-350px;top:-56px;font-size:50px;font-weight:600;letter-spacing:-.02em">Cycling accident</div></div>
+      <div class="layer" id="L_nl2"><div class="abs vmid mut tnum" style="left:-350px;top:14px;font-size:32px">2 Sep</div></div>
+      <div class="layer" id="L_nl3"><div class="abs vmid" style="left:-350px;top:84px;font-size:34px;font-weight:500">Lower back pain <span class="mut">→</span> MRI</div></div>
+      <div class="layer" id="L_form">
+        <div class="abs vmid" style="left:-380px;top:-205px;font-size:40px;font-weight:600;letter-spacing:-.01em">New claim</div>
+        <div class="abs rmid mut" style="left:380px;top:-205px;font-size:22px">Aetna Choice POS II</div>
+        <div class="rule" style="left:-380px;top:-162px;width:760px"></div>
+        <div class="abs vmid mut" style="left:-380px;top:-95px;font-size:22px">Service</div>
+        <div class="box" style="left:-180px;top:-127px;width:560px"></div>
+        <div class="abs vmid mut" style="left:-380px;top:-10px;font-size:22px">Date</div>
+        <div class="box" style="left:-180px;top:-42px;width:560px"></div>
+        <div class="abs vmid tnum" style="left:-156px;top:-10px;font-size:28px;font-weight:500">14 Oct 2026</div>
+        <div class="abs vmid mut" style="left:-380px;top:75px;font-size:22px">Amount</div>
+        <div class="box" style="left:-180px;top:43px;width:560px"></div>
+        <div id="fbtn"><div id="fb0">File claim</div><div id="fb1"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="#fff"
+          stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path id="fchk" d="M7 15.5l5.5 5.5L23 10" stroke-dasharray="24"/></svg>Claim filed</div></div>
+      </div>
+      <div class="layer" id="L_fsvc"><div class="abs vmid" id="fsvc" style="left:-156px;top:-95px;font-size:28px;font-weight:500"></div></div>
+      <div class="layer" id="L_famt"><div class="abs vmid tnum" id="famt" style="left:-156px;top:75px;font-size:28px;font-weight:500"></div></div>
+      <!-- bars 5-6: status pill steps, then the denial -->
+      <div class="layer" id="L_pill">
+        <div class="abs" style="left:-282px;top:-32px;width:64px;height:64px;border-radius:32px;background:var(--ink)">
+          <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="32" cy="32" r="11"/><path d="M32 26v6.5l4 2.5"/></svg></div>
+        <div class="abs vmid mut" style="left:-196px;top:-17px;font-size:20px">Claim CLM-20481 · MRI</div>
+      </div>
+      <div class="layer" id="L_s0"><div class="abs vmid" style="left:-196px;top:17px;font-size:32px;font-weight:600">Submitted</div></div>
+      <div class="layer" id="L_s1"><div class="abs vmid" style="left:-196px;top:17px;font-size:32px;font-weight:600">Processing</div></div>
+      <div class="layer" id="L_d0"><div class="abs rmid mut tnum" style="left:278px;top:0;font-size:22px">Day 1</div></div>
+      <div class="layer" id="L_d1"><div class="abs rmid mut tnum" style="left:278px;top:0;font-size:22px">Day 6</div></div>
+      <div class="layer" id="L_d2"><div class="abs rmid mut tnum" style="left:278px;top:0;font-size:22px">Day 14</div></div>
+      <div class="layer" id="L_d3"><div class="abs rmid mut tnum" style="left:278px;top:0;font-size:22px">Day 27</div></div>
+      <div class="layer" id="L_dec">
+        <div class="abs vmid mut" style="left:-340px;top:-128px;font-size:22px">Aetna · Claim CLM-20481</div>
+        <div class="abs vmid" style="left:-340px;top:-70px;font-size:40px;font-weight:600;letter-spacing:-.01em">Claim decision</div>
+        <div class="row"><div class="abs vmid" style="left:-340px;top:0;font-size:28px;font-weight:500">MRI lumbar spine</div></div>
+        <div class="row"><div class="abs vmid mut tnum" style="left:-340px;top:48px;font-size:24px">$1,240 · 14 Oct 2026</div></div>
+        <div id="stamp"><b>DENIED</b><span>Not medically necessary</span></div>
+      </div>
+      <div class="layer" id="L_reason"><div class="abs vmid mut" style="left:-340px;top:112px;font-size:20px">Reason code MN-01</div></div>
+      <!-- bars 7-8: stats -->
+      <div class="layer" id="L_n0"><div class="abs mid serif tnum" style="left:0;top:-34px;font-size:150px;color:#fff">0%</div></div>
+      <div class="layer" id="L_n1"><div class="abs mid serif tnum" style="left:0;top:-34px;font-size:150px;color:#fff">5%</div></div>
+      <div class="layer" id="L_n2"><div class="abs mid serif tnum" style="left:0;top:-34px;font-size:150px;color:#fff">10%</div></div>
+      <div class="layer" id="L_n3"><div class="abs mid serif tnum" style="left:0;top:-34px;font-size:150px;color:#fff">15%</div></div>
+      <div class="layer" id="L_n4"><div class="abs mid serif tnum" style="left:0;top:-34px;font-size:150px;color:#fff">20%</div></div>
+      <div class="layer" id="L_n5"><div class="abs mid serif" style="left:0;top:-34px;font-size:150px;color:#fff">1 <i style="font-weight:400">in</i> 5</div></div>
+      <div class="layer" id="L_clabel"><div class="abs mid" style="left:0;top:90px;font-size:30px;font-weight:500;color:#B9B6AF">claims denied</div></div>
+      <div class="layer" id="L_dots"></div>
+      <div class="layer" id="L_meter">
+        <div class="abs vmid" style="left:-460px;top:-62px;font-size:60px;font-weight:600;letter-spacing:-.02em">&lt;1% <span class="mut" style="font-weight:500">appeal</span></div>
+        <div class="abs" style="left:-460px;top:54px;width:920px;height:16px;border-radius:8px;background:var(--track)"></div>
+        <div class="abs" id="mfill" style="left:-460px;top:54px;height:16px;border-radius:8px;background:var(--ink)"></div>
+        <div class="abs" id="mknob" style="top:40px;width:44px;height:44px;border-radius:22px;background:#fff;border:3px solid var(--ink);box-shadow:0 4px 10px -4px rgba(0,0,0,.3)"></div>
+        <div class="abs mut" style="left:-460px;top:100px;font-size:20px">0%</div>
+        <div class="abs mut" style="left:460px;top:100px;font-size:20px;transform:translateX(-100%)">100%</div>
+      </div>
+      <div class="layer" id="L_msub"><div class="abs rmid mut" style="left:460px;top:-58px;font-size:24px">of denials are ever appealed</div></div>
+      <!-- bars 9-12: identical to problem.html -->
+      <div class="layer" id="L_chart">
+        <div class="abs vmid serif tnum" id="pct" style="left:-390px;top:-44px;font-size:170px">0%</div>
+        <div class="abs vmid mut" style="left:-386px;top:72px;font-size:32px;font-weight:500">of Medicare appeals overturned</div>
+        <div class="abs" style="left:155px;top:-200px;width:150px;height:400px;border-radius:18px;background:var(--track)"></div>
+        <div class="abs" id="cfill" style="left:155px;width:150px;border-radius:18px;background:var(--go)"></div>
+        <div class="abs" id="base" style="left:120px;top:199px;width:220px;height:2px;background:var(--ink);transform-origin:0 0"></div>
+        <div id="tip">KFF, 2024</div>
+      </div>
+      <div class="layer" id="L_btn"><div class="abs mid" style="left:0;top:0;font-size:40px;font-weight:600;color:#fff;letter-spacing:-.01em">Fight this denial</div></div>
+    </div></div>
+  </div>
+  <svg id="cursor" width="44" height="62" viewBox="-2 -2 26 36"><path d="M1 1 L1 25 L7 19.5 L11 28.5 L15 26.8 L11 18 L19 18 Z" fill="#17181A" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+</div>
+<script>
+'use strict';
+const DURATION = 24;
+const INK = '#17181A', WHITE = '#FFFFFF', GO = '#1F5C46', MUTE = '#5E5C57', LINE = '#DEDBD3', BG = '#F6F5F2';
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const fx = n => n.toFixed(3);
+const lerp = (a, b, u) => a + (b - a) * u;
+
+/* closed-form spring step response; z >= 0.85 keeps overshoot under 1% */
+function S(tau, w, z) {
+  if (tau <= 0) return 0;
+  if (z >= 1) return 1 - Math.exp(-w * tau) * (1 + w * tau);
+  const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * tau) * (Math.cos(wd * tau) + (z * w / wd) * Math.sin(wd * tau));
+}
+/* value that changes target k times = base + k step responses: keys [[t, target, w?, z?], ...] */
+function track(base, keys, dw = 20, dz = 0.88) {
+  let prev = base; const ch = [];
+  for (const [t0, v, w = dw, z = dz] of [...keys].sort((a, b) => a[0] - b[0])) { ch.push([t0, v - prev, w, z]); prev = v; }
+  return t => { let v = base; for (const [t0, d, w, z] of ch) v += d * S(t - t0, w, z); return v; };
+}
+const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const mix = (a, b, u) => { const x = rgb(a), y = rgb(b); return `rgb(${x.map((c, i) => Math.round(c + (y[i] - c) * clamp(u))).join(',')})`; };
+function ctrack(base, keys, w = 24) {
+  const ch = [0, 1, 2].map(i => track(rgb(base)[i], keys.map(([t0, c]) => [t0, rgb(c)[i], w, 1])));
+  return t => `rgb(${ch.map(f => Math.round(clamp(f(t), 0, 255))).join(',')})`;
+}
+/* visibility 0..1 from [[in, out], ...]; swapped content exits at the change and enters ~0.06 s later */
+const vis = (windows, start = 0) => track(start, windows.flatMap(([a, b]) => [
+  ...(a != null ? [[a, 1, 26, 1]] : []), ...(b != null ? [[b, 0, 50, 1]] : [])]));
+/* cursor path in scene px: min-jerk between keys with a slight bow (none when straight, for drags) */
+function path(keys) {
+  return t => {
+    for (let i = 0; i < keys.length - 1; i++) {
+      const [t0, x0, y0] = keys[i], [t1, x1, y1, straight] = keys[i + 1];
+      if (t < t0 || t > t1) continue;
+      const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy);
+      if (d < 1e-6) return { x: x0, y: y0 };
+      const u = (t - t0) / (t1 - t0), s = u * u * u * (10 - 15 * u + 6 * u * u);
+      const bow = straight ? 0 : Math.sin(Math.PI * s) * d * 0.08;
+      return { x: x0 + dx * s - dy / d * bow, y: y0 + dy * s + dx / d * bow };
+    }
+    const k = t < keys[0][0] ? keys[0] : keys[keys.length - 1];
+    return { x: k[1], y: k[2] };
+  };
+}
+const press = clicks => track(0, clicks.flatMap(([a, b]) => [[a, 1, 70, 1], [b, 0, 36, 1]]));
+function applyLayer(e, v) {
+  e.style.visibility = v < 0.003 ? 'hidden' : 'visible';
+  e.style.opacity = fx(clamp(v));
+  const blur = (1 - clamp(v)) * 12;
+  e.style.filter = blur > 0.05 ? `blur(${fx(blur)}px)` : 'none';
+  e.style.transform = `scale(${fx(0.94 + 0.06 * clamp(v))})`;
+}
+/* opacity + blur only, for elements whose transform is set elsewhere */
+function fade(e, v, maxBlur = 10) {
+  e.style.opacity = fx(clamp(v));
+  e.style.filter = v < 0.995 ? `blur(${fx((1 - clamp(v)) * maxBlur)}px)` : 'none';
+}
+
+let seekImpl = () => {};
+window.seek = t => seekImpl(t);
+window.DURATION = DURATION;
+window.T = DURATION;
+
+function build() {
+  for (let i = 0; i < 5; i++) $('L_dots').insertAdjacentHTML('beforeend', `<div class="dot" style="left:${-11 + (i - 2) * 44}px;top:141px"></div>`);
+  const dotEls = [...$('L_dots').children];
+
+  /* ---- the one shape: size, radius, colour per state ---- */
+  const STATES = [ // [t, w, h, r, colour]
+    [0.0, 960, 600, 28, WHITE],    // your insurance
+    [4.0, 820, 420, 32, WHITE],    // incident note
+    [6.0, 860, 540, 32, WHITE],    // claim form
+    [8.0, 620, 120, 60, WHITE],    // status pill
+    [10.0, 780, 360, 32, WHITE],   // decision + stamp
+    [12.0, 640, 420, 44, INK],     // 1 in 5
+    [14.0, 1040, 300, 40, WHITE],  // <1% appeal
+    [16.0, 900, 560, 36, WHITE],   // 81% overturned
+    [20.0, 480, 128, 64, INK],     // Fight this denial
+  ];
+  const shW = track(150, STATES.map(s => [s[0], s[1]]));
+  const shH = track(100, STATES.map(s => [s[0], s[2]]));
+  const shR = track(28, STATES.map(s => [s[0], s[3]]));
+  const shC = ctrack(WHITE, [...STATES.map(s => [s[0], s[4]]).filter((s, i, a) => i === 0 || s[1] !== a[i - 1][1]),
+                             [21.5, '#2C2D30']]);           // hover on the final button
+  const impact = track(0, [[10.0, -0.025, 70, 1], [10.08, 0, 22, 1]]);  // stamp lands
+
+  /* ---- camera: spring the log of the zoom ---- */
+  const L = Math.log;
+  const camZ = track(L(1.3), [[0.0, L(1.4)], [3.0, L(1.5)], [4.0, L(1.62)], [6.0, L(1.55)], [8.0, L(2.1)], [10.0, L(1.62)],
+                              [10.5, L(1.75)], [12.0, L(1.62)], [14.0, L(1.45)], [16.0, L(1.4)], [20.0, L(2.0)],
+                              [21.25, L(3.7), 3.0, 1]], 11, 0.95);
+  const camX = track(0, [[10.5, 45], [12.0, 0]], 11, 0.95);
+  const camY = track(0, [[10.5, 25], [12.0, 0]], 11, 0.95);
+
+  /* ---- cursor ---- */
+  const KNOB0 = -460 + 0.008 * 920, DRAG_A = 14.5, DRAG_B = 15.25;
+  const cur = path([
+    [0, 560, 400], [1.6, 560, 400], [2.45, -190, -125], [3.2, -190, -125],     // hover Health, click
+    [3.9, 380, 250], [6.6, 380, 250], [7.1, 340, 204], [7.6, 340, 204],      // click "File claim"
+    [8.2, 340, 110], [10.8, 340, 110], [11.45, 190, 50], [11.95, 190, 50],   // click the stamp -> counter
+    [12.6, 270, 168], [13.35, 270, 168], [13.65, 210, 120], [13.95, 210, 120], // click the counter -> meter
+    [14.45, KNOB0, 62], [DRAG_A, KNOB0, 62], [15.1, 210, 62, true], [DRAG_B, 210, 62], // drag the knob
+    [15.35, 210, 62], [15.65, 300, -10], [15.95, 300, -10],                  // click the meter -> chart
+    [16.5, 260, 150], [17.9, 250, 120], [19.85, 250, 120],                   // hover the bar, click -> button
+    [21.0, 300, 140], [21.5, 130, 20], [24, 130, 20],                        // onto the button
+  ]);
+  const P = press([[2.75, 2.875], [7.25, 7.375], [11.75, 11.875], [13.75, 13.875], [DRAG_A, DRAG_B],
+                   [15.75, 15.875], [19.75, 19.875]]);
+  const PS = press([[11.75, 11.875], [13.75, 13.875], [15.75, 15.875], [19.75, 19.875]]); // presses on the shape body
+
+  /* ---- content layers ---- */
+  const V = {
+    L_grid: vis([[0.06, 4.0]]), L_hdet: vis([[3.12, 4.0]]), L_hrows: vis([[3.5, 4.0]]),
+    L_nhead: vis([[4.06, 6.0]]), L_nl1: vis([[4.5, 6.0]]), L_nl2: vis([[5.0, 6.0]]), L_nl3: vis([[5.5, 6.0]]),
+    L_form: vis([[6.06, 8.0]]), L_fsvc: vis([[6.5, 8.0]]), L_famt: vis([[7.0, 8.0]]),
+    L_pill: vis([[8.06, 10.0]]), L_s0: vis([[8.06, 8.5]]), L_s1: vis([[8.56, 10.0]]),
+    L_d0: vis([[8.06, 8.5]]), L_d1: vis([[8.56, 9.0]]), L_d2: vis([[9.06, 9.5]]), L_d3: vis([[9.56, 10.0]]),
+    L_dec: vis([[10.06, 12.0]]), L_reason: vis([[10.5, 12.0]]),
+    L_n0: vis([[12.06, 12.25]]), L_n1: vis([[12.3, 12.5]]), L_n2: vis([[12.55, 12.75]]), L_n3: vis([[12.8, 13.0]]),
+    L_n4: vis([[13.05, 13.5]]), L_n5: vis([[13.56, 14.0]]), L_clabel: vis([[12.1, 14.0]]), L_dots: vis([[13.56, 14.0]]),
+    L_meter: vis([[14.06, 16.0]]), L_msub: vis([[15.5, 16.0]]),
+    L_chart: vis([[16.06, 20.0]]), L_btn: vis([[20.06, null]]),
+  };
+  // grid: header and cards arrive one per beat, the Health card grows to fill on bar 2 beat 3
+  const gheadV = vis([[0.1, 3.0]]);
+  const mcV = [vis([[0.5, null]]), vis([[1.0, 3.0]]), vis([[1.5, 3.0]]), vis([[2.0, 3.0]])];
+  const mc0inV = vis([[0.5, 3.0]], 0);
+  const hover = track(0, [[2.4, 1, 20, 1], [3.0, 0, 20, 1]]);
+  const grow = track(0, [[3.0, 1, 14, 0.9]]);
+  const mcPress = press([[2.75, 2.875]]);
+  // form: service types itself, amount counts up, button files the claim
+  const SVC = 'MRI lumbar spine';
+  const typed = t => clamp((t - 6.5) / 0.32);
+  const amt = t => S(t - 7.0, 9, 1);
+  const filed = track(0, [[7.5, 1, 20, 0.9]]);
+  const fb0V = vis([[6.06, 7.5]]), fb1V = vis([[7.56, null]]), chk = track(0, [[7.6, 1, 14, 1]]);
+  const btnPress = press([[7.25, 7.375]]);
+  // decision
+  const stampV = track(0, [[10.0, 1, 60, 1]]), stampS = track(1.7, [[10.0, 1, 38, 0.9]]);
+  const dim = track(0, [[11.0, 1, 14, 1]]);
+  // stats (compressed from problem.html)
+  const dotFill = track(0, [[13.75, 1, 30, 1]]);
+  const VBASE = 0.008;
+  const meterV = t => {
+    if (t < DRAG_A) return VBASE;
+    if (t < DRAG_B) return clamp((cur(t).x + 460) / 920, VBASE, 1);   // direct manipulation
+    const vr = clamp((cur(DRAG_B).x + 460) / 920, VBASE, 1);
+    return Math.max(0.003, VBASE + (vr - VBASE) * (1 - S(t - DRAG_B, 12, 0.9)));
+  };
+  const knobHeld = press([[DRAG_A, DRAG_B]]);
+  // chart (identical to problem.html)
+  const lineV = track(0, [[16.5, 1, 12, 1]]);
+  const barP = track(0, [[17.0, 0.81, 6.5, 1]]);  // 80.7% (KFF 2024, Medicare Advantage prior-auth appeals), shown rounded
+  const tipV = vis([[18.5, 19.75]]);
+
+  const mcEls = [0, 1, 2, 3].map(i => $('mc' + i));
+  seekImpl = t => {
+    const z = Math.exp(camZ(t)), cx = camX(t), cy = camY(t);
+    $('cam').style.transform = `scale(${fx(z)}) translate(${fx(-cx)}px, ${fx(-cy)}px)`;
+    const w = shW(t), h = shH(t), sh = $('shape');
+    sh.style.width = fx(w) + 'px'; sh.style.height = fx(h) + 'px';
+    sh.style.left = fx(-w / 2) + 'px'; sh.style.top = fx(-h / 2) + 'px';
+    sh.style.borderRadius = fx(Math.min(shR(t), w / 2, h / 2)) + 'px';
+    sh.style.background = shC(t);
+    sh.style.transform = `scale(${fx(1 - 0.03 * PS(t) + impact(t))})`;
+
+    for (const id in V) applyLayer($(id), V[id](t));
+    // grid
+    fade($('ghead'), gheadV(t)); fade($('gsub'), gheadV(t));
+    mcEls.forEach((e, i) => {
+      const v = clamp(mcV[i](t)); fade(e, v);
+      if (i) e.style.transform = `scale(${fx(0.94 + 0.06 * v)})`;
+    });
+    const g = clamp(grow(t)), hv = clamp(hover(t)), m0 = mcEls[0];
+    m0.style.left = fx(lerp(-440, -480, g)) + 'px'; m0.style.top = fx(lerp(-190, -300, g)) + 'px';
+    m0.style.width = fx(lerp(430, 960, g)) + 'px'; m0.style.height = fx(lerp(210, 600, g)) + 'px';
+    m0.style.borderRadius = fx(lerp(20, 28, g)) + 'px';
+    m0.style.background = mix(BG, WHITE, g);
+    m0.style.borderColor = mix(LINE, INK, hv);
+    m0.style.borderWidth = fx(2 * (1 - clamp(g * 3))) + 'px';   // border gone early so the grown card reads as the shape
+    m0.style.transform = `scale(${fx((0.94 + 0.06 * clamp(mcV[0](t))) * (1 - 0.025 * mcPress(t)))})`;
+    fade($('mc0in'), mc0inV(t));
+    // form
+    $('fsvc').textContent = SVC.slice(0, Math.round(typed(t) * SVC.length));
+    $('famt').textContent = '$' + Math.round(1240 * amt(t)).toLocaleString('en-US');
+    const f = clamp(filed(t)), bw = lerp(200, 250, f), fb = $('fbtn');
+    fb.style.width = fx(bw) + 'px'; fb.style.left = fx(380 - bw) + 'px';
+    fb.style.background = mix(INK, GO, f);
+    fb.style.transform = `scale(${fx(1 - 0.04 * btnPress(t))})`;
+    fade($('fb0'), fb0V(t), 8); fade($('fb1'), fb1V(t), 8);
+    $('fb0').style.transform = $('fb1').style.transform = 'translate(-50%, -50%)';
+    $('fchk').style.strokeDashoffset = fx(24 * (1 - clamp(chk(t))));
+    // decision
+    const st = $('stamp');
+    st.style.opacity = fx(clamp(stampV(t)));
+    st.style.transform = `translate(-50%, -50%) rotate(-7deg) scale(${fx(stampS(t))})`;
+    document.querySelectorAll('#L_dec .row').forEach(r => { r.style.opacity = fx(1 - 0.55 * dim(t)); });
+    // counter dots
+    dotEls.forEach((d, i) => { d.style.background = i === 2 ? `rgba(255,255,255,${fx(dotFill(t))})` : 'transparent'; });
+    // meter
+    const mv = meterV(t), fw = Math.max(10, mv * 920);
+    $('mfill').style.width = fx(fw) + 'px';
+    $('mknob').style.left = fx(-460 + fw - 22) + 'px';
+    $('mknob').style.transform = `scale(${fx(1 + 0.14 * knobHeld(t))})`;
+    // chart
+    const p = barP(t);
+    $('pct').textContent = Math.round(p * 100) + '%';
+    $('cfill').style.height = fx(p * 400) + 'px'; $('cfill').style.top = fx(200 - p * 400) + 'px';
+    $('base').style.transform = `scaleX(${fx(clamp(lineV(t)))})`;
+    const tp = clamp(tipV(t)), tip = $('tip');
+    tip.style.visibility = tp < 0.003 ? 'hidden' : 'visible';
+    tip.style.opacity = fx(tp); tip.style.filter = tp < 0.995 ? `blur(${fx((1 - tp) * 8)}px)` : 'none';
+    tip.style.left = '230px'; tip.style.top = fx(200 - p * 400 - 16) + 'px';   // sits on the bar top
+    tip.style.transform = `translate(-50%, ${fx(-100 + (1 - tp) * 12)}%)`;
+    // cursor (scene coords -> screen)
+    const c = cur(t);
+    const sx = 960 + z * (c.x - cx), sy = 540 + z * (c.y - cy);
+    $('cursor').style.transform = `translate(${fx(sx - 3.4)}px, ${fx(sy - 3.4)}px) scale(${fx(1 - 0.12 * P(t))})`;
+  };
+}
+
+window.READY = document.fonts.ready
+  .then(() => Promise.all(['500 26px Geist', '600 40px Geist', '800 60px Geist', '500 150px Newsreader', 'italic 400 150px Newsreader']
+    .map(f => document.fonts.load(f))))
+  .then(() => { build(); window.seek(0); return true; });
+</script>
+</body>
+</html>
