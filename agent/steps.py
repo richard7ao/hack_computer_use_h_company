@@ -18,6 +18,7 @@ OnStart = Callable[[str, str], None]  # (session_id, live_view_url)
 
 
 class DenialFacts(BaseModel):
+    email_subject: str = Field(description="Subject line of the insurer's email in the mailbox that led to the claim")
     claim_id: str
     member_name: str
     plan: str = Field(description="Plan name only, e.g. 'Aetna Choice POS II (simulated)'; no provider or other fields")
@@ -61,9 +62,23 @@ class AppealStatus(BaseModel):
         description="The status exactly as the portal shows it, mapped to one of these values")
 
 
+class ClaimDetails(BaseModel):
+    """A new claim the customer asks Overturn to send; typed by the customer, then approved as-is."""
+
+    service: str = Field(min_length=1, max_length=200)
+    date_of_service: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    provider: str = Field(min_length=1, max_length=200)
+    amount: str = Field(min_length=1, max_length=40)
+
+
+class ClaimSubmission(BaseModel):
+    claim_number: str
+    status: str
+
+
 @dataclass(frozen=True)
 class Approval:
-    """Issued only by the customer's Approve click; binds the approval to the exact letter text."""
+    """Issued only by the customer's Approve click; binds the approval to the exact letter or claim details."""
 
     digest: str
 
@@ -86,6 +101,18 @@ def approval_digest(claim_id: str, letter: str) -> str:
 
 def approve(claim_id: str, letter: str) -> Approval:
     return Approval(approval_digest(checked(claim_id, CLAIM_ID), letter))
+
+
+NEW_CLAIM = "new-claim"  # digest scope for new claims, so an appeal approval can never pass for a claim approval
+
+
+def claim_text(details: ClaimDetails) -> str:
+    """Canonical text of the claim the customer approved; any field changed afterwards changes the digest."""
+    return "\n".join((details.service, details.date_of_service, details.provider, details.amount))
+
+
+def approve_claim(details: ClaimDetails) -> Approval:
+    return Approval(approval_digest(NEW_CLAIM, claim_text(details)))
 
 
 POLICY_HOSTS = ("aetna.com",)  # the insurer in the demo scenario; criteria from any other site are refused
@@ -128,8 +155,12 @@ def run_step[T: BaseModel](task: str, schema: type[T], on_start: OnStart | None 
 
 def read_denial(on_start: OnStart | None = None) -> DenialFacts:
     task = (
-        f"{portal_login_text()} Open My claims, find the denied claim, open it and read the full denial letter. "
-        "Report the facts from the denial letter. Do not file an appeal or change anything."
+        f"Go to {portal_url()}/mail and sign in to the mailbox with email address jordan.ellis@mail.example and "
+        f"password {os.environ['PORTAL_PASSWORD']}. In the inbox, find the email from the insurer about a claim "
+        "decision, open it and note its subject. Click its link to view the claim decision. When the member "
+        "portal asks you to sign in, use Member ID W448210533 and the same password; if you land on My claims "
+        "after signing in, open the claim the email was about. Read the full denial letter. Report the email's "
+        "subject and the facts from the denial letter. Do not file an appeal or change anything."
     )
     return run_step(task, DenialFacts, on_start)
 
@@ -175,6 +206,24 @@ def file_appeal(
     conf = run_step(task, AppealConfirmation, on_start)
     checked(conf.confirmation_number, CONFIRMATION)
     return conf
+
+
+def submit_claim(
+    details: ClaimDetails, approval: Approval, code: str, on_start: OnStart | None = None
+) -> ClaimSubmission:
+    if approval.digest != approve_claim(details).digest:
+        raise PermissionError("Not approved: the customer must approve these exact claim details.")
+    one_line = {k: " ".join(v.split()) for k, v in details.model_dump().items()}  # customer text stays on one line
+    task = (
+        f"{portal_login_text()} Click 'Submit a claim'. Fill in the form with exactly these values: "
+        f"Service description: {one_line['service']!r}. Date of service: {one_line['date_of_service']!r}. "
+        f"Provider name: {one_line['provider']!r}. Amount billed: {one_line['amount']!r}. "
+        f"Claim authorization code: {checked(code, FILING_CODE)}. Tick the confirmation box, click 'Submit claim', "
+        "and report the claim number and status shown. Do not change anything else."
+    )
+    result = run_step(task, ClaimSubmission, on_start)
+    checked(result.claim_number, CLAIM_ID)
+    return result
 
 
 def check_status(confirmation_number: str, on_start: OnStart | None = None) -> AppealStatus:

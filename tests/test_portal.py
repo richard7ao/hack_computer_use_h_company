@@ -97,3 +97,67 @@ def test_filing_code_works_once_and_second_appeal_is_refused(client):
 def test_api_docs_are_not_public(client):
     c, _ = client
     assert c.get("/docs").status_code == 404 and c.get("/openapi.json").status_code == 404
+
+
+def mail_login(c, password="test-pass"):
+    return c.post("/mail/login", data={"address": "jordan.ellis@mail.example", "password": password},
+                  follow_redirects=False)
+
+
+def test_mailbox_has_its_own_sign_in(client):
+    """The agent starts in the mailbox; a portal session must not open it, nor a wrong password."""
+    c, _ = client
+    assert c.get("/mail", follow_redirects=False).headers["location"] == "/mail/login"
+    login(c)
+    assert c.get("/mail", follow_redirects=False).status_code == 303
+    assert mail_login(c, "nope").headers["location"] == "/mail/login?error=1"
+    assert mail_login(c).headers["location"] == "/mail"
+    resp = c.get("/mail")
+    assert resp.status_code == 200 and "Mail (simulation)" in resp.text
+    assert "Not affiliated with or endorsed by Aetna" in c.get("/mail/login").text
+
+
+def test_inbox_lists_the_insurer_email_that_links_to_the_denied_claim(client):
+    c, _ = client
+    mail_login(c)
+    inbox = c.get("/mail").text
+    assert "Claim CLM-20481: decision available" in inbox and "Aetna Member Services (simulated)" in inbox
+    assert inbox.count('href="/mail/m') >= 5  # the insurer's email sits among ordinary mail
+    href = inbox.split("Claim CLM-20481: decision available")[0].rsplit('href="', 1)[1].split('"')[0]
+    email = c.get(href).text
+    assert "not approved" in email and "2026-11-03" in email
+    assert '<a class="btn" href="/claims/CLM-20481">View your claim decision</a>' in email
+    assert c.get("/mail/nope").status_code == 404
+
+
+CLAIM = {"service": "Physical therapy session (CPT 97110)", "date_of_service": "2026-11-20",
+         "provider": "Eastside Physical Therapy", "amount": "$95.00", "confirm": "yes"}
+
+
+def test_new_claim_without_a_valid_code_is_refused(client):
+    """Only the approved claim step gets a code, so no other agent session can send a claim."""
+    c, _ = client
+    login(c)
+    assert "Claim authorization code" in c.get("/claims/new").text
+    for code in ("", "123456"):
+        resp = c.post("/claims/new", data={**CLAIM, "claim_code": code})
+        assert "A valid claim authorization code is required" in resp.text and "claim-number" not in resp.text
+    assert "Submitted" not in c.get("/claims").text
+    assert c.post("/reviewer/grant-claim", data={"key": "wrong"}).status_code == 403
+
+
+def test_new_claim_code_works_once(client):
+    c, _ = client
+    login(c)
+    code = c.post("/reviewer/grant-claim", data={"key": "test-key"}).json()["claim_code"]
+    bad_date = c.post("/claims/new", data={**CLAIM, "date_of_service": "20/11/2026", "claim_code": code}).text
+    assert "Claim not submitted" in bad_date  # a form error does not burn the code
+    resp = c.post("/claims/new", data={**CLAIM, "service": "<script>x</script>", "claim_code": code})
+    assert "Claim submitted" in resp.text
+    claim_id = resp.text.split('id="claim-number">')[1].split("<")[0]
+    assert claim_id.startswith("CLM-") and len(claim_id) == 9
+    listing = c.get("/claims").text
+    assert claim_id in listing and "Submitted" in listing
+    assert "<script>x" not in listing and "&lt;script&gt;x" in listing
+    again = c.post("/claims/new", data={**CLAIM, "claim_code": code}).text
+    assert "A valid claim authorization code is required" in again

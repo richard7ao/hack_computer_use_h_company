@@ -8,6 +8,7 @@ import html
 import os
 import secrets
 import sqlite3
+from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -19,6 +20,8 @@ MEMBER_ID = "W448210533"
 PASSWORD = os.environ["PORTAL_PASSWORD"]  # no defaults: the portal is public, refuse to start without secrets
 REVIEWER_KEY = os.environ["REVIEWER_KEY"]
 SESSION_COOKIE = "portal_session"
+MAIL_ADDRESS = "jordan.ellis@mail.example"
+MAIL_COOKIE = "mail_session"  # separate from the portal's: signing in to one never signs in to the other
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 DENIAL_LETTER = """SIMULATED NOTICE FOR A HACKATHON DEMO. SYNTHETIC DATA. NOT ISSUED BY AETNA.
@@ -48,6 +51,28 @@ CLAIMS = [
     ("CLM-20211", "2026-09-02", "Office visit, established patient (CPT 99214)", "$180.00", "Paid"),
 ]
 
+# Synthetic mailbox. The insurer's email is the agent's starting point: it links to the denied claim in the portal.
+EMAILS = [
+    {"id": "m1", "sender": "Brightline Pharmacy", "subject": "Your prescription is ready for pickup",
+     "date": "2026-11-05", "body": "<p>Hi Jordan,</p><p>Your prescription (naproxen 500 mg) is ready for pickup at "
+     "Brightline Pharmacy, 14 Mill Road. We will hold it for 7 days.</p><p>Brightline Pharmacy</p>"},
+    {"id": "m2", "sender": "Priya Shah (work)", "subject": "Notes from Tuesday's planning meeting",
+     "date": "2026-11-04", "body": "<p>Hi Jordan,</p><p>Attached are the notes from Tuesday. Can you send your "
+     "estimates for the Q1 roadmap by Friday?</p><p>Thanks,<br>Priya</p>"},
+    {"id": "m3", "sender": "Aetna Member Services (simulated)",
+     "subject": "Claim CLM-20481: decision available", "date": "2026-11-03",
+     "body": "<p>Dear Jordan Ellis,</p><p>A decision is available for your claim CLM-20481 (date of service "
+     "2026-10-14). The claim was not approved. You can read the full decision and your appeal rights in your "
+     "member portal.</p><p><a class=\"btn\" href=\"/claims/CLM-20481\">View your claim decision</a></p>"
+     "<p>This is a simulated email for a hackathon demo. Not sent by Aetna.</p>"},
+    {"id": "m4", "sender": "City Runners Club", "subject": "November newsletter: winter training plan",
+     "date": "2026-11-01", "body": "<p>This month: a gentle winter training plan, our Sunday 5k route, and "
+     "stretching tips for lower back health.</p><p>City Runners Club</p>"},
+    {"id": "m5", "sender": "Eastside Family Practice", "subject": "Appointment reminder: 2026-11-12, 9:30",
+     "date": "2026-10-29", "body": "<p>This is a reminder of your follow-up appointment with Dr. A. Okafor on "
+     "2026-11-12 at 9:30.</p><p>Eastside Family Practice</p>"},
+]
+
 app = FastAPI(title="Simulated member portal", docs_url=None, redoc_url=None, openapi_url=None)
 
 BANNER = ("Simulated insurance portal for a hackathon demo. Not affiliated with or endorsed by Aetna. "
@@ -67,12 +92,19 @@ def db() -> sqlite3.Connection:
     return conn
 
 
+# Tables added after the first demo DB was created: IF NOT EXISTS, so an existing portal.db gains them on startup.
+NEWER_TABLES = """
+CREATE TABLE IF NOT EXISTS mail_sessions (token TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS claim_codes (code TEXT PRIMARY KEY, used INTEGER DEFAULT 0);
+"""
+
+
 def reset_db() -> None:
     with db() as conn:
         conn.executescript(
             """
             DROP TABLE IF EXISTS claims; DROP TABLE IF EXISTS appeals; DROP TABLE IF EXISTS sessions;
-            DROP TABLE IF EXISTS filing_codes;
+            DROP TABLE IF EXISTS filing_codes; DROP TABLE IF EXISTS mail_sessions; DROP TABLE IF EXISTS claim_codes;
             CREATE TABLE filing_codes (code TEXT PRIMARY KEY, claim_id TEXT, used INTEGER DEFAULT 0);
             CREATE TABLE claims (id TEXT PRIMARY KEY, date TEXT, service TEXT, amount TEXT, status TEXT);
             CREATE TABLE appeals (confirmation TEXT PRIMARY KEY, claim_id TEXT, letter TEXT,
@@ -80,23 +112,26 @@ def reset_db() -> None:
             CREATE TABLE sessions (token TEXT PRIMARY KEY);
             """
         )
+        conn.executescript(NEWER_TABLES)
         conn.executemany("INSERT INTO claims VALUES (?, ?, ?, ?, ?)", CLAIMS)
 
 
 if not DB_PATH.exists():
     reset_db()
+with db() as _conn:
+    _conn.executescript(NEWER_TABLES)
 
 
-def page(title: str, body: str, logged_in: bool = True) -> HTMLResponse:
-    nav = (
-        '<nav><a href="/claims">My claims</a> | <a href="/appeals">My appeals</a> | '
-        '<a href="/logout">Sign out</a></nav>'
-        if logged_in
-        else ""
-    )
+PORTAL_NAV = ('<nav><a href="/claims">My claims</a> | <a href="/appeals">My appeals</a> | '
+              '<a href="/claims/new">Submit a claim</a> | <a href="/logout">Sign out</a></nav>')
+MAIL_NAV = '<nav><a href="/mail">Inbox</a> | <a href="/mail/logout">Sign out</a></nav>'
+
+
+def page(title: str, body: str, logged_in: bool = True, site: str = "Member portal", nav: str = PORTAL_NAV) -> HTMLResponse:
+    nav = nav if logged_in else ""
     return HTMLResponse(
         f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>{html.escape(title)} - Member portal (simulation)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>{html.escape(title)} - {site} (simulation)</title>
 <style>
 body{{font-family:system-ui,sans-serif;max-width:860px;margin:0 auto;padding:16px;background:#f6f7f4;color:#1d2a1f}}
 .banner{{background:#fff4d6;border:1px solid #e0c46c;padding:8px 12px;font-size:14px;margin-top:8px}}
@@ -107,7 +142,7 @@ table{{width:100%;border-collapse:collapse;background:#fff}} th,td{{border:1px s
 pre{{white-space:pre-wrap;background:#fff;border:1px solid #ccd;padding:14px}}
 label{{display:block;margin-top:14px;font-weight:600}} input,textarea{{font-size:16px;padding:8px;width:100%;box-sizing:border-box}}
 .denied{{color:#a32020;font-weight:700}} .ok{{color:#1f7a35;font-weight:700}}
-</style></head><body><header>Member Portal (simulation)</header><div class="banner" role="note">{BANNER}</div>{nav}<main><h1>{html.escape(title)}</h1>{body}</main></body></html>"""
+</style></head><body><header>{site} (simulation)</header><div class="banner" role="note">{BANNER}</div>{nav}<main><h1>{html.escape(title)}</h1>{body}</main></body></html>"""
     )
 
 
@@ -116,6 +151,17 @@ def require_login(request: Request) -> None:
     with db() as conn:
         if not token or not conn.execute("SELECT 1 FROM sessions WHERE token=?", (token,)).fetchone():
             raise HTTPException(status_code=303, headers={"Location": "/"})
+
+
+def mail_page(title: str, body: str, logged_in: bool = True) -> HTMLResponse:
+    return page(title, body, logged_in, site="Mail", nav=MAIL_NAV)
+
+
+def require_mail_login(request: Request) -> None:
+    token = request.cookies.get(MAIL_COOKIE)
+    with db() as conn:
+        if not token or not conn.execute("SELECT 1 FROM mail_sessions WHERE token=?", (token,)).fetchone():
+            raise HTTPException(status_code=303, headers={"Location": "/mail/login"})
 
 
 def claim_or_404(claim_id: str) -> sqlite3.Row:
@@ -166,7 +212,8 @@ def claims(request: Request) -> HTMLResponse:
     with db() as conn:
         rows = conn.execute("SELECT * FROM claims ORDER BY date DESC").fetchall()
     trs = "".join(
-        f'<tr><td>{r["id"]}</td><td>{r["date"]}</td><td>{html.escape(r["service"])}</td><td>{r["amount"]}</td>'
+        f'<tr><td>{r["id"]}</td><td>{html.escape(r["date"])}</td><td>{html.escape(r["service"])}</td>'
+        f'<td>{html.escape(r["amount"])}</td>'
         f'<td class="{"denied" if r["status"] == "Denied" else "ok"}">{r["status"]}</td>'
         f'<td><a href="/claims/{r["id"]}">View claim {r["id"]}</a></td></tr>'
         for r in rows
@@ -177,11 +224,67 @@ def claims(request: Request) -> HTMLResponse:
     )
 
 
+@app.get("/claims/new", response_class=HTMLResponse)  # declared before /claims/{claim_id} so "new" is not a claim id
+def new_claim_form(request: Request) -> HTMLResponse:
+    require_login(request)
+    return page(
+        "Submit a claim",
+        """<form method="post" action="/claims/new">
+<label for="service">Service description</label><input id="service" name="service">
+<label for="date_of_service">Date of service (YYYY-MM-DD)</label><input id="date_of_service" name="date_of_service" placeholder="YYYY-MM-DD">
+<label for="provider">Provider name</label><input id="provider" name="provider">
+<label for="amount">Amount billed</label><input id="amount" name="amount" placeholder="$0.00">
+<label for="claim_code">Claim authorization code</label><input id="claim_code" name="claim_code" autocomplete="off">
+<label><input type="checkbox" name="confirm" value="yes" style="width:auto"> I confirm this claim is accurate</label>
+<p><button class="btn" type="submit">Submit claim</button></p></form>""",
+    )
+
+
+def iso_date(value: str) -> str:
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        return ""
+
+
+@app.post("/claims/new", response_class=HTMLResponse)
+def submit_claim(
+    request: Request,
+    service: str = Form(""),
+    date_of_service: str = Form(""),
+    provider: str = Form(""),
+    amount: str = Form(""),
+    claim_code: str = Form(""),
+    confirm: str = Form(""),
+) -> HTMLResponse:
+    require_login(request)
+    svc, prov, amt = service.strip(), provider.strip(), amount.strip()
+    dos = iso_date(date_of_service.strip())
+    fields = (svc, dos, prov, amt)
+    if not all(fields) or any(len(f) > 200 for f in fields) or confirm != "yes":
+        return page("Claim not submitted", '<p class="denied">Please fill in every field (date as YYYY-MM-DD) and tick '
+                    'the confirmation box.</p><p><a href="/claims/new">Back to the claim form</a></p>')
+    with db() as conn:  # one-time code issued only after the customer approves the claim in Overturn
+        used = conn.execute("UPDATE claim_codes SET used=1 WHERE code=? AND used=0", (claim_code.strip(),)).rowcount
+    if not used:
+        return page("Claim not submitted", '<p class="denied">A valid claim authorization code is required.</p>')
+    claim_id = f"CLM-{secrets.randbelow(69000) + 30000}"  # 5 digits, never one of the seeded 20xxx claims
+    with db() as conn:
+        # shortcut: the claims table has no provider column, so it is kept in the service text; add a column if needed
+        conn.execute("INSERT INTO claims VALUES (?, ?, ?, ?, ?)", (claim_id, dos, f"{svc}, {prov}", amt, "Submitted"))
+    return page(
+        "Claim submitted",
+        f'<p class="ok">Your claim has been submitted.</p><p>Claim number: <b id="claim-number">{claim_id}</b></p>'
+        f"<p>Service: {html.escape(svc)}<br>Provider: {html.escape(prov)}<br>Status: Submitted</p>",
+    )
+
+
 @app.get("/claims/{claim_id}", response_class=HTMLResponse)
 def claim_detail(claim_id: str, request: Request) -> HTMLResponse:
     require_login(request)
     claim = claim_or_404(claim_id)
-    body = f'<p>Service: {html.escape(claim["service"])}<br>Date: {claim["date"]}<br>Status: <b>{claim["status"]}</b></p>'
+    body = (f'<p>Service: {html.escape(claim["service"])}<br>Date: {html.escape(claim["date"])}<br>'
+            f'Billed: {html.escape(claim["amount"])}<br>Status: <b>{claim["status"]}</b></p>')
     if claim["status"] == "Denied":
         body += (
             f"<h2>Denial letter</h2><pre>{html.escape(DENIAL_LETTER)}</pre>"
@@ -275,6 +378,61 @@ def appeals(request: Request) -> HTMLResponse:
     return page("My appeals", f"<table><tr><th>Confirmation</th><th>Claim</th><th>Filed</th><th>Status</th></tr>{trs}</table>")
 
 
+@app.get("/mail/login", response_class=HTMLResponse)
+def mail_login_form(error: str = "") -> HTMLResponse:
+    msg = '<p class="denied">Email address or password is incorrect.</p>' if error else ""
+    return mail_page(
+        "Sign in to your mailbox",
+        f"""{msg}<form method="post" action="/mail/login">
+<label for="address">Email address</label><input id="address" name="address" autocomplete="username">
+<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password">
+<p><button class="btn" type="submit">Sign in</button></p></form>""",
+        logged_in=False,
+    )
+
+
+@app.post("/mail/login")
+def mail_login(address: str = Form(...), password: str = Form(...)) -> RedirectResponse:
+    if address.strip().lower() != MAIL_ADDRESS or password != PASSWORD:
+        return RedirectResponse("/mail/login?error=1", status_code=303)
+    token = secrets.token_urlsafe(24)
+    with db() as conn:
+        conn.execute("INSERT INTO mail_sessions VALUES (?)", (token,))
+    resp = RedirectResponse("/mail", status_code=303)
+    resp.set_cookie(MAIL_COOKIE, token, httponly=True, samesite="lax", secure=True)
+    return resp
+
+
+@app.get("/mail/logout")
+def mail_logout(request: Request) -> RedirectResponse:
+    with db() as conn:
+        conn.execute("DELETE FROM mail_sessions WHERE token=?", (request.cookies.get(MAIL_COOKIE, ""),))
+    resp = RedirectResponse("/mail/login", status_code=303)
+    resp.delete_cookie(MAIL_COOKIE)
+    return resp
+
+
+@app.get("/mail", response_class=HTMLResponse)
+def inbox(request: Request) -> HTMLResponse:
+    require_mail_login(request)
+    trs = "".join(
+        f'<tr><td>{html.escape(m["sender"])}</td><td><a href="/mail/{m["id"]}">{html.escape(m["subject"])}</a></td>'
+        f'<td>{m["date"]}</td></tr>'
+        for m in EMAILS
+    )
+    return mail_page("Inbox", f"<table><tr><th>From</th><th>Subject</th><th>Received</th></tr>{trs}</table>")
+
+
+@app.get("/mail/{message_id}", response_class=HTMLResponse)
+def read_email(message_id: str, request: Request) -> HTMLResponse:
+    require_mail_login(request)
+    msg = next((m for m in EMAILS if m["id"] == message_id), None)
+    if not msg:
+        raise HTTPException(404, "Message not found")
+    head = f'<p>From: <b>{html.escape(msg["sender"])}</b><br>To: {MAIL_ADDRESS}<br>Received: {msg["date"]}</p>'
+    return mail_page(msg["subject"], f'{head}<article>{msg["body"]}</article><p><a href="/mail">Back to inbox</a></p>')
+
+
 def check_reviewer(key: str) -> None:
     if not secrets.compare_digest(key, REVIEWER_KEY):
         raise HTTPException(403, "Forbidden")
@@ -302,6 +460,16 @@ def reviewer_grant(key: str = Form(...), claim_id: str = Form(...)) -> dict:
     with db() as conn:
         conn.execute("INSERT INTO filing_codes (code, claim_id) VALUES (?, ?)", (code, claim_id))
     return {"filing_code": code}
+
+
+@app.post("/reviewer/grant-claim")
+def reviewer_grant_claim(key: str = Form(...)) -> dict:
+    """Operator-only: issues the one-time claim code after the customer approves a new claim in Overturn."""
+    check_reviewer(key)
+    code = f"{secrets.randbelow(900000) + 100000}"
+    with db() as conn:
+        conn.execute("INSERT INTO claim_codes (code) VALUES (?)", (code,))
+    return {"claim_code": code}
 
 
 @app.post("/reviewer/appeal")

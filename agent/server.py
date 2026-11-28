@@ -20,7 +20,7 @@ from agent import steps
 from agent.letter import draft_letter, match_evidence
 
 STEP_NAMES = {
-    "read": "Read the denial in the insurer portal",
+    "read": "Find the denial in your inbox and read it",
     "criteria": "Find the insurer's published coverage criteria",
     "rules": "Find the insurer's published appeal rules",
     "draft": "Match medical records and draft the appeal",
@@ -28,6 +28,13 @@ STEP_NAMES = {
     "file": "File the appeal in the portal",
     "status": "Follow up on the appeal status",
 }
+# The new-claim flow lives beside the appeal pipeline: same step records (so run_h and busy() cover it), but the
+# dashboard's appeal rail only shows STEP_NAMES.
+CLAIM_STEP_NAMES = {
+    "claim_review": "You review the new claim",
+    "claim_submit": "Send the claim in the portal",
+}
+WAITING_ON_YOU = {"approve", "claim_review"}  # 'running' here means waiting for the customer, not an agent
 
 app = FastAPI(title="Overturn", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])  # blocks DNS rebinding
@@ -41,7 +48,8 @@ def reset_state() -> None:
         state.update(
             run_id=state.get("run_id", 0) + 1 if state else 1,
             steps={k: {"name": v, "status": "waiting", "session": None, "view": None, "error": None}
-                   for k, v in STEP_NAMES.items()},
+                   for k, v in {**STEP_NAMES, **CLAIM_STEP_NAMES}.items()},
+            claim={"details": None, "claim_number": None},
             facts=None, criteria=None, rules=None, evidence=[], letter=None, confirmation=None, appeal_status=None,
             agent_seconds=0.0,  # measured H agent time up to the filed appeal; excludes time waiting on you
         )
@@ -51,8 +59,8 @@ reset_state()
 
 
 def busy() -> bool:
-    """True while an H session or the drafting step is in flight (approve 'running' only means waiting for you)."""
-    return any(v["status"] == "running" for k, v in state["steps"].items() if k != "approve")
+    """True while an H session or the drafting step is in flight (approval steps 'running' only wait for you)."""
+    return any(v["status"] == "running" for k, v in state["steps"].items() if k not in WAITING_ON_YOU)
 
 
 def set_step(key: str, **fields: Any) -> None:
@@ -134,6 +142,13 @@ def check() -> None:
         state["appeal_status"] = status.status
 
 
+def submit_new_claim(details: steps.ClaimDetails, approval: steps.Approval) -> None:
+    code = portal_operator("/reviewer/grant-claim")["claim_code"]
+    result = run_h("claim_submit", steps.submit_claim, details, approval, code)
+    with lock:
+        state["claim"]["claim_number"] = result.claim_number
+
+
 def background(fn: Any, *args: Any) -> None:
     threading.Thread(target=lambda: _safe(fn, *args), daemon=True).start()
 
@@ -144,7 +159,7 @@ def _safe(fn: Any, *args: Any) -> None:
     except Exception as exc:
         with lock:  # run_h already marked its own step; anything else still running is marked here
             for step in state["steps"].values():
-                if step["status"] == "running" and step is not state["steps"]["approve"]:
+                if step["status"] == "running" and not any(step is state["steps"][k] for k in WAITING_ON_YOU):
                     step.update(status="failed", error=step["error"] or str(exc))
 
 
@@ -201,6 +216,31 @@ def approve(body: ApproveBody) -> dict[str, bool]:
         state["letter"] = body.letter
         claim_id = state["facts"]["claim_id"]
     background(file_and_follow_up, claim_id, body.letter, steps.approve(claim_id, body.letter))
+    return {"approved": True}
+
+
+@app.post("/api/claim/prepare")
+def claim_prepare(body: steps.ClaimDetails) -> dict[str, bool]:
+    with lock:
+        if busy():
+            raise HTTPException(409, "A step is still running")
+        state["claim"] = {"details": body.model_dump(), "claim_number": None}
+        state["steps"]["claim_review"].update(status="running", error=None)
+        state["steps"]["claim_submit"].update(status="waiting", session=None, view=None, error=None)
+    return {"prepared": True}
+
+
+@app.post("/api/claim/approve")
+def claim_approve() -> dict[str, bool]:
+    with lock:  # check-and-set in one critical section: a double click cannot send the claim twice
+        if state["steps"]["claim_review"]["status"] != "running" or not state["claim"]["details"]:
+            raise HTTPException(409, "No claim waiting for approval")
+        if busy():
+            raise HTTPException(409, "A step is still running")
+        state["steps"]["claim_review"]["status"] = "done"
+        state["steps"]["claim_submit"]["status"] = "running"  # busy() from now, before the code is even minted
+        details = steps.ClaimDetails(**state["claim"]["details"])
+    background(submit_new_claim, details, steps.approve_claim(details))
     return {"approved": True}
 
 

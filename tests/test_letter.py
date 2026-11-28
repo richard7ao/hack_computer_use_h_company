@@ -11,6 +11,7 @@ from agent.letter import draft_letter, match_evidence  # noqa: E402
 from agent.steps import Approval, CoverageCriteria, Criterion, DenialFacts, approve, file_appeal  # noqa: E402
 
 FACTS = DenialFacts(
+    email_subject="Claim CLM-20481: decision available",
     claim_id="CLM-20481", member_name="Jordan Ellis", plan="Aetna Choice POS II (simulated)",
     service="MRI lumbar spine without contrast", cpt_code="72148", date_of_service="2026-10-14",
     reason_code="MN-01", denial_reason="Not medically necessary",

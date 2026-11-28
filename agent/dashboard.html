@@ -186,6 +186,14 @@ textarea#letter:focus{outline:none;border-color:var(--ink-3);background:var(--pa
 .blank i{display:block;height:9px;border-radius:2px;background:#ebe9e4;margin:16px 0}
 
 #grid{order:1}
+/* new claim */
+#claimPanel{order:3}
+.cf{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;margin-top:18px}
+.cf label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink-3)}
+.cf input{font:400 15px/1.4 var(--sans);color:var(--ink);padding:10px 12px;border:1px solid var(--line-2);border-radius:8px;background:var(--page)}
+.cf input:disabled{background:#faf9f7;color:var(--ink-2)}
+.claim-out{margin-top:14px;font-size:14.5px;color:var(--ink-2)}
+.claim-out .conf{display:block;margin-top:4px}
 .live h2.small{font-size:24px;margin:8px 0 6px}
 @media (min-width:1361px){
   #letterSec{position:sticky;top:90px}
@@ -220,6 +228,7 @@ footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;col
   .rg tr{padding:14px 0;border-bottom:1px solid var(--line)}
   .rg td{border:0;padding:3px 0!important}
   .filed{grid-template-columns:1fr}
+  .cf{grid-template-columns:1fr}
   .conf{font-size:28px}
   .page{padding:28px 20px 24px}
   .page .lh{flex-direction:column;gap:4px}
@@ -261,6 +270,21 @@ footer{max-width:1880px;margin:0 auto;padding:8px 48px 32px;font-size:12.5px;col
       </section>
       <section class="panel denial hidden" id="denial" aria-labelledby="denial-h"></section>
       <section class="panel hidden" id="grid" aria-labelledby="grid-h"></section>
+      <section class="panel" id="claimPanel" aria-labelledby="claim-h">
+        <h2 id="claim-h">Send a new claim</h2>
+        <p class="sub">The agent submits it in your insurer's portal, and only after you approve it.</p>
+        <div class="cf">
+          <label>Service<input id="cService" value="Physical therapy session (CPT 97110)"></label>
+          <label>Date of service<input id="cDate" value="2026-11-20" placeholder="YYYY-MM-DD"></label>
+          <label>Provider<input id="cProvider" value="Eastside Physical Therapy"></label>
+          <label>Amount billed<input id="cAmount" value="$95.00"></label>
+        </div>
+        <div class="approve">
+          <button class="btn quiet" id="claimPrep" type="button">Prepare claim</button>
+          <button class="btn" id="claimApprove" type="button" disabled>Approve and send claim</button>
+        </div>
+        <div class="claim-out" id="claimOut" role="status"></div>
+      </section>
     </div>
 
     <section class="col" id="letterSec" aria-labelledby="letter-h">
@@ -297,7 +321,7 @@ const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.pro
 const setHTML = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
 const ORDER = ["read", "criteria", "rules", "draft", "approve", "file", "status"];
 const DOING = {
-  read: "Signed in to your insurer's portal, reading the denial and its reason code.",
+  read: "Signing in to your mailbox, finding the insurer's email, then reading the denial and its reason code in the portal.",
   criteria: "Searching the public web for the insurer's own published coverage policy for this service.",
   draft: "Matching your medical records to each criterion in the policy, then drafting the appeal.",
   file: "Submitting your approved letter in the insurer's portal.",
@@ -324,7 +348,7 @@ if (mock) fetch("/mock_run.json").then(r => r.ok ? r.json() : null).then(j => { 
 function fixture(name) {
   const at = MOCKS.indexOf(name);
   const view = "https://agents.hcompany.ai/live/demo-session";
-  const st = (k, status) => ({ name: {read:"Read the denial in the insurer portal",criteria:"Find the insurer's published coverage criteria",rules:"Find the insurer's published appeal rules",draft:"Match medical records and draft the appeal",approve:"You review and approve",file:"File the appeal in the portal",status:"Follow up on the appeal status"}[k],
+  const st = (k, status) => ({ name: {read:"Find the denial in your inbox and read it",criteria:"Find the insurer's published coverage criteria",rules:"Find the insurer's published appeal rules",draft:"Match medical records and draft the appeal",approve:"You review and approve",file:"File the appeal in the portal",status:"Follow up on the appeal status"}[k],
     status, session: status === "waiting" || ["draft","approve"].includes(k) ? null : "ses_" + k, view: status === "waiting" || ["draft","approve"].includes(k) ? null : view, error: null });
   const plan = [
     {read:"done",criteria:"running",rules:"running",draft:"waiting",approve:"waiting",file:"waiting",status:"waiting"},
@@ -332,7 +356,7 @@ function fixture(name) {
     {read:"done",criteria:"done",rules:"done",draft:"done",approve:"done",file:"done",status:"running"},
     {read:"done",criteria:"done",rules:"done",draft:"done",approve:"done",file:"done",status:"done"},
   ][at];
-  const facts = { claim_id:"CLM-20481", member_name:"Jordan Ellis", plan:"Aetna Choice POS II (simulated)", service:"MRI lumbar spine without contrast",
+  const facts = { email_subject:"Claim CLM-20481: decision available", claim_id:"CLM-20481", member_name:"Jordan Ellis", plan:"Aetna Choice POS II (simulated)", service:"MRI lumbar spine without contrast",
     cpt_code:"72148", date_of_service:"2026-10-14", reason_code:"MN-01", denial_reason:"Not medically necessary",
     criteria_cited:"Failed conservative therapy or a progressive neurological deficit.", appeal_deadline_days:180 };
   const met = [
@@ -365,7 +389,7 @@ ${facts.member_name}`;
   const real = REAL_RUN || {};  // captured from a live run when available, so recordings show real agent output
   return {
     steps: Object.fromEntries(ORDER.map(k => [k, st(k, plan[k])])),
-    facts: real.facts || facts,
+    facts: real.facts ? { email_subject: facts.email_subject, ...real.facts } : facts,  // runs captured before the inbox step lack the subject
     criteria: at >= 1 ? real.criteria || criteria : null,
     evidence: at >= 1 ? real.evidence || evidence : [],
     letter: at >= 1 ? real.letter || letter : null,
@@ -400,6 +424,9 @@ $("fight").onclick = () => mock ? goMock(mock === "investigating" ? "review" : "
 $("approve").onclick = () => mock ? goMock("filed") : (editing = false, post("/api/approve", { letter: $("letter").value }));
 $("recheck").onclick = () => mock ? goMock(mock) : post("/api/check");
 $("overturn").onclick = () => mock ? goMock("overturned") : post("/api/demo/overturn");
+const CLAIM_FIELDS = { service: "cService", date_of_service: "cDate", provider: "cProvider", amount: "cAmount" };
+$("claimPrep").onclick = () => mock || post("/api/claim/prepare", Object.fromEntries(Object.entries(CLAIM_FIELDS).map(([k, id]) => [k, $(id).value.trim()])));
+$("claimApprove").onclick = () => mock || post("/api/claim/approve");
 $("letter").addEventListener("input", e => { letterTouched = true; fit(e.target); });
 $("edit").onclick = () => {
   editing = !editing;
@@ -502,7 +529,8 @@ function render(s) {
   }).join("");
   setHTML($("rail"), (f ? `<div class="claim"><div class="id">Claim ${esc(f.claim_id)}</div><div class="svc">${esc(f.service)}</div>
     <dl class="kv"><dt>CPT</dt><dd>${esc(f.cpt_code)}</dd><dt>Date of service</dt><dd>${esc(f.date_of_service)}</dd>
-    <dt>Denial</dt><dd>${isWin(s.appeal_status) ? "Reversed" : esc(f.reason_code)}</dd><dt>Appeal window</dt><dd>${esc(f.appeal_deadline_days)} days</dd></dl></div>` : "")
+    <dt>Denial</dt><dd>${isWin(s.appeal_status) ? "Reversed" : esc(f.reason_code)}</dd><dt>Appeal window</dt><dd>${esc(f.appeal_deadline_days)} days</dd>
+    ${f.email_subject ? `<dt>Found in inbox</dt><dd>${esc(f.email_subject)}</dd>` : ""}</dl></div>` : "")
     + `<h2>Steps</h2><ol class="steps">${stepsHtml}</ol>`);
 
   // appeal status
@@ -559,8 +587,23 @@ function render(s) {
       ${s.criteria ? `<li><span></span><div>Source: <a href="${esc(safeUrl(s.criteria.source_url))}" target="_blank" rel="noopener">${esc(s.criteria.source_title)}</a></div></li>` : ""}</ol>` : "");
   }
 
+  renderClaim(s);
   $("fight").disabled = ORDER.some(k => steps[k].status === "running") && steps.approve.status !== "running";
   tickTimers();
+}
+
+function renderClaim(s) {
+  const none = { status: "waiting" }, review = s.steps.claim_review || none, sub = s.steps.claim_submit || none;
+  const c = s.claim || {}, d = c.details, waiting = review.status === "running", sending = sub.status === "running";
+  Object.values(CLAIM_FIELDS).forEach(id => { $(id).disabled = waiting || sending; });
+  $("claimPrep").disabled = waiting || sending;
+  $("claimApprove").disabled = !waiting;
+  let out = "";
+  if (waiting && d) out = `Ready to send: ${esc(d.service)} · ${esc(d.date_of_service)} · ${esc(d.provider)} · ${esc(d.amount)}. Nothing is sent until you approve.`;
+  else if (sending) out = `The agent is submitting your claim in the portal.${sub.view ? ` <a href="${esc(safeUrl(sub.view))}" target="_blank" rel="noopener">Watch the agent live</a>` : ""}`;
+  else if (sub.status === "done" && c.claim_number) out = `Claim submitted<span class="conf">${esc(c.claim_number)}</span>`;
+  if (sub.error) out += `<div class="err">${esc(sub.error)}</div>`;
+  setHTML($("claimOut"), out);
 }
 
 function tickTimers() {
