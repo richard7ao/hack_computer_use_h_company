@@ -28,6 +28,17 @@ so it reaches the approval step while the video plays, and Richard picks it up l
 | ~3:00 | Click **Reviewer decides (demo)**, then **Check status again**. | "The insurer's decision is simulated, but the follow-up is real: the agent goes back and reads the result." |
 | end | Point at "Overturned - claim approved" and the time. | "Three and a half minutes of agent work. One click from me. Almost nobody appeals. In Medicare, four in five who do, win. Overturn does it for them." |
 
+## Hit every judging criterion (say these out loud)
+
+| Weight | Criterion | Line to say | Proof on screen |
+|---|---|---|---|
+| 25% | Real computer use | "No APIs. Insurer portals don't have them. Two H agents read Aetna's real website in parallel while a third works the portal." | "Watch the agent live" links; aetna.com CPB 0236 in the replay |
+| 25% | Reliability | "We ran it unattended, back to back: see docs/reliability.md. Read-only steps retry themselves; filing never retries and can't double-file." | `docs/reliability.md` pass rate; 22 tests |
+| 20% | Impact | "Under 1% appeal. In Medicare, four in five who do, win. The gap is legwork, and legwork is what computer use is for." | stat cards |
+| 15% | Originality | "Filing is gated in the portal by a one-time code issued only after approval, and we check the portal stored exactly the letter you approved. Every sentence in the letter is cited to the insurer's own policy." | citation chips; review grid |
+| 10% | UX and control | "You see every step live, edit the letter, and nothing is filed until you click Approve." | approve gate |
+| 5% | Demo | Video then live run. | — |
+
 ## If something breaks
 
 - Steps 1-3 still running at 1:05: talk over the live view ("Watch the agent live" link), then continue.
