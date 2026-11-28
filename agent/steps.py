@@ -18,7 +18,7 @@ OnStart = Callable[[str, str], None]  # (session_id, live_view_url)
 class DenialFacts(BaseModel):
     claim_id: str
     member_name: str
-    plan: str
+    plan: str = Field(description="Plan name only, e.g. 'Aetna Choice POS II (simulated)'; no provider or other fields")
     service: str
     cpt_code: str
     date_of_service: str
@@ -30,11 +30,12 @@ class DenialFacts(BaseModel):
 
 
 class Criterion(BaseModel):
-    text: str = Field(description="One coverage criterion, as written in the source")
+    text: str = Field(description="One coverage criterion, as written in the source, without list connectors "
+                                   "like 'or'/'and' or footnote markers")
 
 
 class CoverageCriteria(BaseModel):
-    source_title: str
+    source_title: str = Field(description="The policy's own title and number, not the browser tab title")
     source_url: str
     criteria: list[Criterion]
 

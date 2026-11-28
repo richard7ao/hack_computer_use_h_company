@@ -103,6 +103,14 @@ def index() -> FileResponse:
     return FileResponse(Path(__file__).with_name("dashboard.html"))
 
 
+@app.get("/mock_run.json")
+def mock_run() -> FileResponse:
+    path = Path(__file__).with_name("mock_run.json")
+    if not path.exists():
+        raise HTTPException(404, "No captured run")
+    return FileResponse(path)
+
+
 @app.get("/api/state")
 def get_state() -> dict[str, Any]:
     with lock:

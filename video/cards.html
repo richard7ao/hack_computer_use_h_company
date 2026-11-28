@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overturn cards</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Geist:wght@400;500&display=swap" rel="stylesheet">
+<!-- Video cards for the 60 s demo. Record each at 1920x1080: ?card=stat (0:05-0:12) and ?card=end (0:56-1:00).
+     Same palette and type as agent/dashboard.html so the cut feels like one product. Press R to replay. -->
+<style>
+:root{--bg:#F6F5F2;--ink:#17181A;--mute:#5E5C57;--line:#DEDBD3;--go:#1F5C46}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Geist,system-ui,sans-serif;display:grid;place-items:center;overflow:hidden}
+.card{width:min(1400px,92vw)}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:56px;border-top:1px solid var(--line);padding-top:48px}
+.stat{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s ease}
+.stat.on{opacity:1;transform:none}
+.num{font-family:Newsreader,Georgia,serif;font-size:clamp(64px,9vw,148px);line-height:1;letter-spacing:-.02em}
+.stat:last-child .num{color:var(--go)}
+.lbl{font-size:clamp(18px,1.8vw,30px);color:var(--mute);margin-top:18px;max-width:14ch}
+.lead{font-family:Newsreader,Georgia,serif;font-size:clamp(28px,3vw,48px);margin-bottom:40px;opacity:0;transition:opacity .7s}
+.lead.on{opacity:1}
+.src{margin-top:56px;color:var(--mute);font-size:18px;opacity:0;transition:opacity .7s}
+.src.on{opacity:1}
+.end{text-align:center}
+.mark{font-family:Newsreader,Georgia,serif;font-size:clamp(80px,10vw,168px);letter-spacing:-.02em;opacity:0;transition:opacity .9s}
+.tag{font-family:Newsreader,Georgia,serif;font-size:clamp(26px,2.6vw,44px);color:var(--go);margin-top:20px;opacity:0;transition:opacity .9s .5s}
+.by{color:var(--mute);font-size:20px;margin-top:48px;opacity:0;transition:opacity .9s 1s}
+.end.on .mark,.end.on .tag,.end.on .by{opacity:1}
+@media (max-width:700px){.row{grid-template-columns:1fr;gap:28px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="card" id="stat" hidden>
+  <p class="lead">Health insurance denials, ACA Marketplace plans</p>
+  <div class="row">
+    <div class="stat"><div class="num">1 in 5</div><div class="lbl">in-network claims denied</div></div>
+    <div class="stat"><div class="num">&lt;1%</div><div class="lbl">of denials are ever appealed</div></div>
+    <div class="stat"><div class="num">44%</div><div class="lbl">of appeals overturn the denial</div></div>
+  </div>
+  <p class="src">Source: KFF analysis of HealthCare.gov insurer data, 2023</p>
+</section>
+<section class="card end" id="end" hidden>
+  <div class="mark">Overturn</div>
+  <div class="tag">Most people who appeal, win. Now everyone can.</div>
+  <div class="by">Built on the H Agents API · Simulated claim, not affiliated with Aetna</div>
+</section>
+<script>
+const card = new URLSearchParams(location.search).get("card") === "end" ? "end" : "stat";
+const el = document.getElementById(card);
+function play() {
+  el.hidden = false;
+  el.querySelectorAll(".on").forEach(n => n.classList.remove("on"));
+  el.classList.remove("on");
+  if (card === "end") { requestAnimationFrame(() => setTimeout(() => el.classList.add("on"), 300)); return; }
+  const seq = [el.querySelector(".lead"), ...el.querySelectorAll(".stat"), el.querySelector(".src")];
+  seq.forEach((n, i) => setTimeout(() => n.classList.add("on"), 400 + i * 1500));  // one beat per VO phrase
+}
+document.addEventListener("keydown", e => { if (e.key.toLowerCase() === "r") play(); });
+play();
+</script>
+</body>
+</html>

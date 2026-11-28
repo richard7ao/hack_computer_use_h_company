@@ -3,3 +3,4 @@ portal/uploads/
 .venv/
 __pycache__/
 .env
+.playwright-mcp/

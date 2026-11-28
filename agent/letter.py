@@ -1,5 +1,6 @@
 """Match coverage criteria to the customer's medical record and draft the appeal letter."""
 
+import re
 from dataclasses import dataclass
 
 from agent.steps import CoverageCriteria, DenialFacts
@@ -35,14 +36,20 @@ class Evidence:
         return self.evidence is not None
 
 
+def clean(criterion: str) -> str:
+    """Policy lists end items with '; or', 'and' and footnote stars; the letter quotes the criterion alone."""
+    return re.sub(r"(\s*[;,]?\s*\b(or|and)\s*$)|\*+", "", criterion.strip()).strip(" ;,")
+
+
 def match_evidence(criteria: CoverageCriteria) -> list[Evidence]:
     rows = []
     for c in criteria.criteria:
-        text = c.text.lower()
+        criterion = clean(c.text)
+        text = criterion.lower()
         is_definition = text.split("=")[0].strip() in ("conservative therapy", "conservative management")
         excluded = is_definition or any(x in text for x in EXCLUDE)
         found = [ev for keys, ev in RECORD if any(k in text for k in keys)]
-        rows.append(Evidence(c.text, None if excluded or not found else " ".join(found)))
+        rows.append(Evidence(criterion, None if excluded or not found else " ".join(found)))
     return rows
 
 

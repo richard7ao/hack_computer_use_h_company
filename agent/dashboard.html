@@ -317,6 +317,8 @@ const since = {};
 const MOCKS = ["investigating", "review", "filed", "overturned"];
 let mock = new URLSearchParams(location.search).get("mock");
 if (!MOCKS.includes(mock)) mock = null;
+let REAL_RUN = null;
+if (mock) fetch("/mock_run.json").then(r => r.ok ? r.json() : null).then(j => { REAL_RUN = j; if (j) goMock(mock); }).catch(() => {});
 
 function fixture(name) {
   const at = MOCKS.indexOf(name);
@@ -359,10 +361,14 @@ Because these criteria are met, the MRI was medically necessary. I ask that you 
 
 Sincerely,
 ${facts.member_name}`;
+  const real = REAL_RUN || {};  // captured from a live run when available, so recordings show real agent output
   return {
     steps: Object.fromEntries(ORDER.map(k => [k, st(k, plan[k])])),
-    facts, criteria: at >= 1 ? criteria : null, evidence: at >= 1 ? evidence : [], letter: at >= 1 ? letter : null,
-    confirmation: at >= 2 ? "APL-332116" : null,
+    facts: real.facts || facts,
+    criteria: at >= 1 ? real.criteria || criteria : null,
+    evidence: at >= 1 ? real.evidence || evidence : [],
+    letter: at >= 1 ? real.letter || letter : null,
+    confirmation: at >= 2 ? real.confirmation || "APL-332116" : null,
     appeal_status: at === 2 ? "Received, under review" : at === 3 ? "Overturned - claim approved" : null,
   };
 }

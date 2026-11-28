@@ -60,3 +60,13 @@ def test_real_aetna_run_claims_only_what_the_record_supports() -> None:
     assert any(t.startswith("Persistent back or neck pain with radiculopathy") for t in met_texts)
     assert any(t.startswith("Rapidly progressing neurological deficit") for t in met_texts)
     assert not any(t.startswith(("Severe back pain", "Spondylolisthesis", "Suspected", "Conservative therapy =")) for t in met_texts)
+
+
+def test_criteria_are_quoted_without_list_connectors_or_footnotes() -> None:
+    from agent.letter import clean
+
+    assert clean("Progressively severe symptoms despite conservative management; or") == (
+        "Progressively severe symptoms despite conservative management")
+    assert clean("no improvement after 6 weeks of conservative therapy*; or") == (
+        "no improvement after 6 weeks of conservative therapy")
+    assert clean("Suspected transverse myelitis and") == "Suspected transverse myelitis"
