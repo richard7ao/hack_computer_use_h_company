@@ -18,9 +18,10 @@ so it reaches the approval step while the video plays, and Richard picks it up l
 
 | Time | You do | You say |
 |---|---|---|
-| 0:00 | Click **Fight this denial** on the dashboard (judges don't need to see this). | "Before I start: I've just kicked off a live agent. Remember that." |
+| -1:00 | While being introduced / setting up: click **Fight this denial**. Measured: it reaches the approval step **118 s** later (rehearsal, 28 Nov). | — |
+| 0:00 | Start. | "Before I begin: a minute ago I kicked off a live agent on this laptop. Remember that." |
 | 0:05 | Play the 60 s video. | (The video speaks.) |
-| 1:05 | **Take over.** Switch to the dashboard. It should be at "Your appeal is ready for review" (steps 1-3 take about 2 minutes). | "That video was the story. This is live. While you watched, an H agent signed into the portal, read the denial, opened Aetna's actual policy on aetna.com, and matched the records." Click "Watch the agent live" on a step to show H's own replay. |
+| 1:05 | **Take over.** Switch to the dashboard. It should be at "Your appeal is ready for review" (measured 118 s from Fight to approval). | "That video was the story. This is live. While you watched, an H agent signed into the portal, read the denial, opened Aetna's actual policy on aetna.com, and matched the records." Click "Watch the agent live" on a step to show H's own replay. |
 | 1:20 | Point at the review grid and a citation chip. | "Every claim in this letter is tied to the policy and the record. Nothing it can't support." |
 | 1:30 | Click **Approve and file**. | "And nothing is filed until I say so. That's enforced in code: only this step gets a one-time filing code." |
 | 1:35-3:00 | While it files (about 95 s): | "It's typing the appeal into the insurer's portal right now. Then we check the portal stored exactly the letter I approved." Mention: H Agents API, one typed session per step, 21 tests, adversarial review. |

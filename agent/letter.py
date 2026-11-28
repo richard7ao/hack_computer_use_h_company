@@ -83,8 +83,7 @@ My medical records document that the published coverage criteria for this servic
 
 {points}
 
-Because these criteria are met, the MRI was medically necessary. I ask that you reverse the denial and process
-the claim for payment. Please confirm receipt of this appeal in writing.
+Because these criteria are met, the MRI was medically necessary. I ask that you reverse the denial and process the claim for payment. Please confirm receipt of this appeal in writing.
 
 Sincerely,
 {facts.member_name}"""
