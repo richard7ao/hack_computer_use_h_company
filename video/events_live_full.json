@@ -1,0 +1,23 @@
+{
+  "note": "Times are seconds in video/out/live_full/overturn_live_full_cap.mp4 (61.5 s), from the compose report: clicks 5.2, 8.6, 17.2, 45.0; Denied 26.1; Overturned 56.07.",
+  "sfx": [
+    [5.2, "click"], [5.5, "typing", -18], [8.6, "click"],
+    [9.4, "whoosh"], [11.0, "ping"],
+    [17.2, "click"], [18.3, "whoosh"], [18.8, "typing"], [21.2, "send"],
+    [23.0, "whoosh"], [25.3, "riser"], [26.1, "stamp"],
+    [26.7, "whoosh"], [28.6, "ping"],
+    [31.9, "whoosh"], [37.9, "whoosh", -16],
+    [45.0, "click"], [45.7, "whoosh"], [46.4, "typing"], [48.6, "typing", -16],
+    [52.2, "click"], [53.9, "click"], [54.4, "whoosh"],
+    [56.07, "chime"]
+  ],
+  "callouts": [
+    [9.4, 13.4, "H agent reads the clinic's bill in the inbox"],
+    [18.3, 23.0, "Claim filed on the insurer's site + confirmation email"],
+    [23.0, 26.7, "Watching the claim"],
+    [26.7, 30.9, "Denied, so the appeal starts on its own"],
+    [31.9, 37.9, "Aetna's real policy + appeal rules"],
+    [45.7, 50.6, "One-time filing code, issued only after approval"],
+    [56.1, 61.4, "Overturned: 2 clicks from you"]
+  ]
+}
