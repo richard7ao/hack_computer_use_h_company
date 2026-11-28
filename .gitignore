@@ -4,3 +4,5 @@ portal/uploads/
 __pycache__/
 .env
 .playwright-mcp/
+video/out/
+video/vo/
