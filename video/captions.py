@@ -80,7 +80,7 @@ def cues_from_segments(spec_path: Path, marks_path: Path) -> list[Cue]:
     starts = [marks[s["id"]] for s in segs] + [marks["_total"]]
     cues: list[Cue] = []
     for s, a, b in zip(segs, starts, starts[1:]):
-        cues += split_cue(a, b - 0.15, s["text"])  # small gap before the next segment's first phrase
+        cues += split_cue(a, b - 0.15, re.sub(r"\[[^\]]*\]\s*", "", s["text"]))  # drop v3 emotion tags  # small gap before the next segment's first phrase
     return cues
 
 
