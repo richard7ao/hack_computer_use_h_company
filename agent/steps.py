@@ -1,0 +1,124 @@
+"""Overturn pipeline steps. Each computer-use step is one H Agents API session with a typed answer."""
+
+import hashlib
+import os
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from hai_agents import Client
+from pydantic import BaseModel, Field
+
+AGENT = os.environ.get("H_AGENT", "h/web-surfer-pro")
+DONE_STATUSES = {"completed", "idle"}  # sessions go idle after answering when kept interactive
+
+OnStart = Callable[[str, str], None]  # (session_id, live_view_url)
+
+
+class DenialFacts(BaseModel):
+    claim_id: str
+    member_name: str
+    plan: str
+    service: str
+    cpt_code: str
+    date_of_service: str
+    reason_code: str
+    denial_reason: str = Field(description="The insurer's explanation, verbatim or close to it")
+    criteria_cited: str = Field(description="The coverage criteria the denial says were not documented")
+    appeal_deadline_days: int
+
+
+class Criterion(BaseModel):
+    text: str = Field(description="One coverage criterion, as written in the source")
+
+
+class CoverageCriteria(BaseModel):
+    source_title: str
+    source_url: str
+    criteria: list[Criterion]
+
+
+class AppealConfirmation(BaseModel):
+    confirmation_number: str
+    status: str
+
+
+class AppealStatus(BaseModel):
+    confirmation_number: str
+    status: str
+
+
+@dataclass(frozen=True)
+class Approval:
+    """Issued only by the customer's Approve click; binds the approval to the exact letter text."""
+
+    letter_sha256: str
+
+
+def approve(letter: str) -> Approval:
+    return Approval(hashlib.sha256(letter.encode()).hexdigest())
+
+
+def portal_url() -> str:
+    return os.environ["PORTAL_URL"].rstrip("/")
+
+
+def portal_login_text() -> str:
+    return (
+        f"Go to {portal_url()} and sign in with Member ID BRM-448210 and password "
+        f"{os.environ['PORTAL_PASSWORD']}."
+    )
+
+
+def run_step[T: BaseModel](task: str, schema: type[T], on_start: OnStart | None = None, max_steps: int = 40) -> T:
+    client = Client()
+    handle = client.start_session(agent=AGENT, messages=task, answer_schema=schema, max_steps=max_steps)
+    if on_start:
+        session = handle.get()
+        view = getattr(session, "agent_view_url", None) or f"https://platform.hcompany.ai/agents/sessions/{handle.id}"
+        on_start(handle.id, view)
+    result = handle.wait_for_completion(timeout_seconds=600)
+    if result.status not in DONE_STATUSES or not isinstance(result.answer, schema):
+        raise RuntimeError(f"H session {handle.id} ended {result.status}: {result.error or result.answer!r}")
+    return result.answer
+
+
+def read_denial(on_start: OnStart | None = None) -> DenialFacts:
+    task = (
+        f"{portal_login_text()} Open My claims, find the denied claim, open it and read the full denial letter. "
+        "Report the facts from the denial letter. Do not file an appeal or change anything."
+    )
+    return run_step(task, DenialFacts, on_start)
+
+
+def find_criteria(facts: DenialFacts, on_start: OnStart | None = None) -> CoverageCriteria:
+    task = (
+        f"A health insurer denied '{facts.service}' (CPT {facts.cpt_code}) as not medically necessary. "
+        "Search the public web for a published medical coverage policy for lumbar spine MRI for low back pain, "
+        "from a US health insurer's clinical policy pages or the CMS Medicare Coverage Database. Open the policy "
+        "page and list the criteria under which lumbar spine MRI is considered medically necessary, "
+        "especially conservative therapy duration and neurological deficit red flags. Return the page title "
+        "and its exact URL. Read only: do not sign in or submit anything."
+    )
+    return run_step(task, CoverageCriteria, on_start, max_steps=50)
+
+
+def file_appeal(
+    claim_id: str, letter: str, approval: Approval, on_start: OnStart | None = None
+) -> AppealConfirmation:
+    if approval.letter_sha256 != hashlib.sha256(letter.encode()).hexdigest():
+        raise PermissionError("Letter changed after approval; the customer must approve this exact letter.")
+    task = (
+        f"{portal_login_text()} Open My claims, open claim {claim_id}, click 'File an appeal'. "
+        "In the 'Appeal letter' box, enter exactly the text between <letter> tags. Tick the confirmation box, "
+        "click 'Submit appeal', and report the confirmation number shown.\n"
+        f"<letter>\n{letter}\n</letter>"
+    )
+    return run_step(task, AppealConfirmation, on_start)
+
+
+def check_status(confirmation_number: str, on_start: OnStart | None = None) -> AppealStatus:
+    task = (
+        f"{portal_login_text()} Open My appeals and report the status of appeal {confirmation_number}. "
+        "Do not change anything."
+    )
+    return run_step(task, AppealStatus, on_start)
