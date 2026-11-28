@@ -1,7 +1,8 @@
 # Pitch: live run on stage (about 3 minutes)
 
-The move that wins the room: the agent runs **live while you talk**, and the demo ends on a result that happened in
-front of the judges. The video carries the story; the live dashboard proves it is real.
+Two halves: the 60 s video tells the story (Claude-made, animated + replay of a real run), then **Richard takes over
+with a live demo** so the judges see it is not just an animation. The trick: start the live run *before* the video,
+so it reaches the approval step while the video plays, and Richard picks it up live at 1:05.
 
 ## 10 minutes before the slot
 
@@ -17,9 +18,9 @@ front of the judges. The video carries the story; the live dashboard proves it i
 
 | Time | You do | You say |
 |---|---|---|
-| 0:00 | Click **Fight this denial** on the dashboard. | "I've just asked an H agent to fight a real-world style insurance denial. It's working now. While it does, here's why this matters." |
+| 0:00 | Click **Fight this denial** on the dashboard (judges don't need to see this). | "Before I start: I've just kicked off a live agent. Remember that." |
 | 0:05 | Play the 60 s video. | (The video speaks.) |
-| 1:05 | Switch to the dashboard. It should be at "Your appeal is ready for review" (steps 1-3 take about 2 minutes). | "That ran while you watched. It signed into the portal, read the denial, opened Aetna's actual policy on aetna.com, and matched the records." |
+| 1:05 | **Take over.** Switch to the dashboard. It should be at "Your appeal is ready for review" (steps 1-3 take about 2 minutes). | "That video was the story. This is live. While you watched, an H agent signed into the portal, read the denial, opened Aetna's actual policy on aetna.com, and matched the records." Click "Watch the agent live" on a step to show H's own replay. |
 | 1:20 | Point at the review grid and a citation chip. | "Every claim in this letter is tied to the policy and the record. Nothing it can't support." |
 | 1:30 | Click **Approve and file**. | "And nothing is filed until I say so. That's enforced in code: only this step gets a one-time filing code." |
 | 1:35-3:00 | While it files (about 95 s): | "It's typing the appeal into the insurer's portal right now. Then we check the portal stored exactly the letter I approved." Mention: H Agents API, one typed session per step, 21 tests, adversarial review. |
