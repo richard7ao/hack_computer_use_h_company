@@ -1,0 +1,51 @@
+{
+  "voice_id": "oHX7UY6HmBToKNaD3IM1",
+  "note": "One continuous take. Each segment's text starts when its visual starts; the edit is cut to the measured start times.",
+  "segments": [
+    {
+      "id": "intro",
+      "visual": "idle dashboard",
+      "text": "I think you got the idea from the video, so here's me doing it live. It's a real run; the waiting is sped up."
+    },
+    {
+      "id": "fight",
+      "visual": "Fight click",
+      "text": "I hit Fight this denial, and that's all I do until the end."
+    },
+    {
+      "id": "inbox",
+      "visual": "agent inbox then portal",
+      "text": "An H computer-use agent opens my inbox, spots the email from my insurer, and clicks through to the portal. It signs in and reads the denial: my MRI, rejected as not medically necessary."
+    },
+    {
+      "id": "aetna",
+      "visual": "two parallel aetna.com screens",
+      "text": "Now two agents work at once on Aetna's real website. One reads the exact policy the denial cited, the other reads their appeal rules."
+    },
+    {
+      "id": "evidence",
+      "visual": "evidence cards and letter",
+      "text": "My records are matched against every criterion. Two are clearly met, and every line of the letter is cited to the policy and my records."
+    },
+    {
+      "id": "approve",
+      "visual": "Approve click",
+      "text": "Nothing is sent until I approve. Approved."
+    },
+    {
+      "id": "file",
+      "visual": "agent filling portal form",
+      "text": "The agent goes back into the portal, enters a one-time filing code that only exists because I approved, and files my exact letter."
+    },
+    {
+      "id": "check",
+      "visual": "reviewer + check status",
+      "text": "The insurer's decision is simulated, but the follow-up is real."
+    },
+    {
+      "id": "result",
+      "visual": "Overturned result",
+      "text": "Overturned. A few minutes of agent work, one click from me. That's an appeal most people never file."
+    }
+  ]
+}
